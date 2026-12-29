@@ -5,7 +5,6 @@ type State = {
   step: number
   url: string
   key: string
-  models: string[]
   model: string
   idea: string
   options: Blueprint[]
@@ -18,18 +17,26 @@ type State = {
 
 export const downstream = { selected: undefined, messages: [], prompts: [] }
 export const useProject = create<State>(() => ({
-  step: 0, url: defaultUrl, key: '', models: [], model: '', idea: '', options: [],
+  step: 0, url: defaultUrl, key: '', model: '', idea: '', options: [],
   ...downstream, busy: '', error: '',
 }))
 export const update = useProject.setState
 
-export async function run(busy: string, action: () => Promise<Partial<State>>) {
+export function lock() {
+  update({ step: 0, key: '', error: '' })
+}
+
+export async function run(
+  busy: string,
+  action: () => Promise<Partial<State>>,
+  failure = 'Could not reach 9router. Check that it is running at the configured URL and try again.',
+) {
   if (useProject.getState().busy) return
   update({ busy, error: '' })
   try {
     update(await action())
   } catch (error) {
-    update({ error: error instanceof RouterError ? error.message : 'Could not reach 9router. Check that it is running at the configured URL and try again.' })
+    update({ error: error instanceof RouterError ? error.message : failure })
   } finally {
     update({ busy: '' })
   }

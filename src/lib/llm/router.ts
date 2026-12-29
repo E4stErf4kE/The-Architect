@@ -2,7 +2,7 @@
 
 export const defaultUrl = 'http://localhost:20128/v1'
 export const endpoint = z.string().trim().transform(s => s.replace(/\/+$/, '')).refine(s =>
-  /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?\/v1$/i.test(s) && URL.canParse(s))
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?(\/[^?#\\\s]*)?$/i.test(s) && URL.canParse(s))
 export type Connection = { url: string, key: string }
 const line = z.string().trim().min(1).max(200)
 const paragraph = z.string().trim().min(1).max(12000)
@@ -15,13 +15,16 @@ const completion = z.object({ choices: z.array(z.object({ message: z.object({
   content: z.string().max(250000)
 }) })).min(1) })
 
-async function request({ url, key }: Connection, body?: object) {
+async function request({ url, key }: Connection, body?: object, signal?: AbortSignal) {
   const base = endpoint.parse(url)
+  if (!key || base.includes(key)) throw new RouterError('Enter the API key only in the API key field.')
   const response = await fetch(base + (body ? '/chat/completions' : '/models'), {
     method: body ? 'POST' : 'GET',
-    headers: { Authorization: 'Bearer ' + key, ...(body && { 'Content-Type': 'application/json' }) },
+    headers: body
+      ? { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }
+      : { 'x-api-key': key },
     body: JSON.stringify(body), credentials: 'omit', redirect: 'error', cache: 'no-store',
-    signal: AbortSignal.timeout(120000),
+    signal: signal ?? AbortSignal.timeout(120000),
   })
   if (!response.ok) throw new RouterError('9router returned HTTP ' + response.status + '. Check the key and router configuration.')
   return response.json() as Promise<unknown>
@@ -29,11 +32,13 @@ async function request({ url, key }: Connection, body?: object) {
 
 export class RouterError extends Error {}
 
-export async function models(connection: Connection) {
+export async function models(connection: Connection, signal?: AbortSignal) {
   const result = z.object({ data: z.array(z.object({ id: line })).min(1) })
-    .safeParse(await request(connection))
+    .safeParse(await request(connection, undefined, signal))
   if (!result.success) throw new RouterError('No usable models found. Configure a model in 9router.')
-  return [...new Set(result.data.data.map(m => m.id))]
+  const ids = result.data.data.map(m => m.id)
+  if (ids.some(id => id.includes(connection.key))) throw new RouterError('9router returned an invalid model ID.')
+  return [...new Set(ids)]
 }
 
 export async function generate<T>(connection: Connection, model: string, task: string, context: object, schema: z.ZodType<T>) {
@@ -47,7 +52,8 @@ export async function generate<T>(connection: Connection, model: string, task: s
   const message = completion.safeParse(raw)
   if (message.success) {
     try {
-      return schema.parse(JSON.parse(message.data.choices[0].message.content))
+      const output = schema.parse(JSON.parse(message.data.choices[0].message.content))
+      if (!JSON.stringify(output).includes(connection.key)) return output
     } catch { /* Discard invalid model content. */ }
   }
   throw new RouterError('The model returned an invalid response. Retry or choose another model.')

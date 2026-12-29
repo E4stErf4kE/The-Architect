@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the localhost URL printed by Vite. Enter your 9router key in Settings, then select a model in Idea. The default base URL is http://localhost:20128/v1. The app uses GET /models and POST /chat/completions on that local router. Choose a model that follows JSON instructions.
+Open the localhost URL printed by Vite. In Settings, enter an API key created in the 9router dashboard. The base URL defaults to http://localhost:20128/v1 and accepts only localhost or 127.0.0.1. Click **Load models** to search the list or type a model ID directly. Choose a model that follows JSON instructions. Create a passphrase of at least eight characters and click **Save & continue**.
 
 Keep the app on localhost. Do not deploy the build to GitHub Pages or another host. 9router rejects preflight requests from non-localhost origins with HTTP 401.
 
@@ -19,7 +19,11 @@ Keep the app on localhost. Do not deploy the build to GitHub Pages or another ho
 
 The browser sends the key and project requests directly to your local 9router. Check your router's own forwarding and retention settings before sharing sensitive information. There is no app server or analytics.
 
-The app keeps your key, discussion, and prompts in memory. Copy the prompts before reloading. Only the idea draft is saved in this browser's IndexedDB. Clear the idea field to remove its text. Review generated prompts before using them.
+Settings saves only the base URL, model ID, random salt, IV and encrypted API key in IndexedDB. The browser derives an AES-GCM key from your passphrase using PBKDF2-SHA256 with 600,000 iterations. The app keeps the unlocked API key in memory for this tab. Click **Lock** or reload to require the passphrase again.
+
+If you forget your passphrase, use **Delete key** on the unlock screen to clear the saved connection and start over. This leaves your idea draft intact and does not revoke the key in 9router.
+
+The idea draft is saved separately in IndexedDB. Clear the idea field to remove its text. Discussions and prompts stay in memory. Review and copy the prompts before reloading.
 
 ## Checks
 

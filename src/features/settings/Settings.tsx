@@ -1,33 +1,109 @@
-﻿import { useState } from 'react'
-import { endpoint, models } from '../../lib/llm/router'
+import { useEffect, useRef, useState } from 'react'
+import { decryptKey, encryptKey } from '../../lib/crypto/key'
+import { deleteSettings, readSettings, saveSettings, updateSettings, type SavedSettings } from '../../lib/db'
+import { defaultUrl, endpoint } from '../../lib/llm/router'
 import { downstream, run, update, useProject } from '../../store'
 import { Drawing } from './Drawing'
+import { ModelPicker } from './ModelPicker'
 
 export function Settings() {
-  const { url, key, model, busy } = useProject()
-  const [visible, show] = useState(false)
-  function edit(change: { key: string } | { url: string }) {
-    update({ ...change, models: [], options: [], ...downstream, error: '' })
-  }
+  const unlocked = useProject(state => !!state.key)
   return <div className="settings">
-    <form onSubmit={event => {
-      event.preventDefault()
-      const base = endpoint.safeParse(url)
-      if (!base.success) return update({ error: 'Use a local HTTP URL ending in /v1, such as http://localhost:20128/v1.' })
-      run('Connecting…', async () => {
-        const list = await models({ url: base.data, key: key.trim() })
-        return { url: base.data, key: key.trim(), models: list, model: list.includes(model) ? model : list[0], step: 1 }
-      })
-    }}>
-      <p className="eyebrow">Step 01 / 04</p>
-      <h1>Connect to 9router</h1>
-      <p>Set up your local AI connection to start planning your project.</p>
-      <label htmlFor="url">9router base URL</label>
-      <input id="url" required type="url" spellCheck={false} value={url} onChange={e => edit({ url: e.target.value })}/>
-      <label htmlFor="key">API key</label>
+    {unlocked ? <ConnectionForm/> : <LoadSettings/>}
+    <Drawing/>
+  </div>
+}
+
+function LoadSettings() {
+  const [saved, setSaved] = useState<SavedSettings | null>()
+  const [failed, setFailed] = useState(false)
+  const busy = useProject(state => state.busy)
+  const passphrase = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    readSettings().then(value => setSaved(value ?? null)).catch(() => setFailed(true))
+  }, [])
+
+  if (failed) return <section>
+    <h1>Settings unavailable</h1>
+    <p>Allow this browser to use IndexedDB, then reload the page.</p>
+    <button className="secondary" onClick={() => location.reload()}>Reload</button>
+  </section>
+  if (saved === undefined) return <section role="status">Reading settings…</section>
+  if (!saved) return <ConnectionForm/>
+
+  return <form autoComplete="off" onSubmit={event => {
+    event.preventDefault()
+    run('Unlocking…', async () => {
+      const key = await decryptKey(saved, passphrase.current!.value)
+      return { key, url: endpoint.parse(saved.url), model: saved.model, step: 1 }
+    }, 'Could not unlock the key. Check your passphrase and try again.')
+  }}>
+    <p className="eyebrow">Step 01 / 04</p>
+    <h1>Unlock your API key</h1>
+    <p>Enter your passphrase to use the 9router key saved in this browser.</p>
+    <label htmlFor="passphrase">Passphrase</label>
+    <input type="password" id="passphrase" ref={passphrase} required autoComplete="off" autoFocus/>
+    <button className="primary w-full">{busy || 'Unlock'}</button>
+    <div className="key-actions">
+      <small>Forgot your passphrase? Delete the saved key to start over.</small>
+      <DeleteKey onDelete={() => setSaved(null)}/>
+    </div>
+  </form>
+}
+
+function DeleteKey({ onDelete }: { onDelete?: () => void }) {
+  return <button type="button" className="delete" onClick={() => {
+    if (!window.confirm('Delete the saved API key, base URL and model from this browser? Your idea draft will stay.')) return
+    run('Deleting…', async () => {
+      await deleteSettings()
+      onDelete?.()
+      return { key: '', url: defaultUrl, model: '', options: [], ...downstream }
+    }, 'Could not delete the saved key. Please try again.')
+  }}>Delete key</button>
+}
+
+function ConnectionForm() {
+  const project = useProject()
+  const [url, setUrl] = useState(project.url)
+  const [model, setModel] = useState(project.model)
+  const [newKey, setNewKey] = useState('')
+  const [visible, show] = useState(false)
+  const passphrase = useRef<HTMLInputElement>(null)
+  const key = project.key || newKey.trim()
+  const base = endpoint.safeParse(url)
+
+  function save() {
+    if (!base.success) return update({ error: 'Use a local URL on localhost or 127.0.0.1, such as ' + defaultUrl + '.' })
+    if (!key || !model.trim()) return update({ error: 'Enter an API key and model ID.' })
+    if (base.data.includes(key) || model.includes(key)) return update({ error: 'Keep your API key out of the base URL and model ID.' })
+    const phrase = passphrase.current?.value ?? ''
+    if (!project.key && Array.from(phrase).length < 8) return update({ error: 'Use at least 8 characters for your passphrase.' })
+
+    run('Saving…', async () => {
+      const settings = { url: base.data, model: model.trim() }
+      if (project.key) {
+        if (!await updateSettings(settings.url, settings.model)) {
+          return { key: '', error: 'The saved key was deleted. Set up your connection again.' }
+        }
+      } else {
+        await saveSettings({ ...settings, ...await encryptKey(key, phrase) })
+      }
+      const changed = project.url !== settings.url || project.model !== settings.model
+      return { ...settings, key, step: 1, ...(changed && { options: [], ...downstream }) }
+    }, 'Could not save settings. Check that this browser allows local storage and try again.')
+  }
+
+  return <form autoComplete="off" onSubmit={event => { event.preventDefault(); save() }}>
+    <p className="eyebrow">Step 01 / 04</p>
+    <h1>{project.key ? 'Connection settings' : 'Connect to 9router'}</h1>
+    <label htmlFor="url">9router base URL</label>
+    <input id="url" required type="url" spellCheck={false} value={url} onChange={e => setUrl(e.target.value)}/>
+    {!project.key && <>
+      <label htmlFor="key">9router API key</label>
       <div className="relative">
         <input id="key" className="pr-14!" required type={visible ? 'text' : 'password'} autoComplete="off" spellCheck={false}
-          value={key} placeholder="Enter your 9router API key" onChange={e => edit({ key: e.target.value })}/>
+          placeholder="From the 9router dashboard" onChange={e => setNewKey(e.target.value)}/>
         <button type="button" className="eye" aria-label={visible ? 'Hide API key' : 'Show API key'} onClick={() => show(!visible)}>
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
             <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
@@ -35,14 +111,18 @@ export function Settings() {
           </svg>
         </button>
       </div>
-      <small className="flex items-center gap-2 mt-3">
-        <svg width="15" height="16" viewBox="0 0 16 18" fill="none" stroke="currentColor" strokeWidth="1.5">
-          <rect x="2" y="8" width="12" height="9" rx="2"/><path d="M4.5 8V5a3.5 3.5 0 017 0V8M8 11v3"/>
-        </svg>
-        Your key stays in memory until you reload or close this tab.
-      </small>
-      <button className="primary w-full" disabled={!key.trim()}>{busy || 'Connect & continue'}</button>
-    </form>
-    <Drawing/>
-  </div>
+    </>}
+    <ModelPicker connection={{ url: base.success ? base.data : '', key }} value={model} onChange={setModel}/>
+    {!project.key && <>
+      <label htmlFor="passphrase">Create a passphrase</label>
+      <input type="password" id="passphrase" ref={passphrase} required minLength={8} autoComplete="new-password"
+        placeholder="At least 8 characters" aria-describedby="privacy"/>
+      <small id="privacy">Your key is encrypted in this browser. You’ll need this passphrase after a reload or when you lock the key.</small>
+    </>}
+    <button className="primary w-full">{project.busy || 'Save & continue'}</button>
+    {project.key && <div className="key-actions">
+      <small>To replace the API key, delete the saved key first.</small>
+      <DeleteKey/>
+    </div>}
+  </form>
 }

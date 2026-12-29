@@ -1,10 +1,10 @@
 ﻿import { useEffect, useState } from 'react'
-import { drafts } from '../../lib/db/draft'
+import { drafts } from '../../lib/db'
 import { critique, generate, proposals, tasks } from '../../lib/llm/router'
 import { downstream, run, update, useProject } from '../../store'
 
 export function Idea() {
-  const { idea, models, model, options, url, key, busy } = useProject()
+  const { idea, model, options, url, key, busy } = useProject()
   const [warning, warn] = useState(false)
   useEffect(() => {
     let active = true
@@ -17,10 +17,7 @@ export function Idea() {
     <p className="eyebrow">Step 02 / 04</p>
     <h1>What are you building?</h1>
     <p>Describe the people, the problem, and any constraints. Compare up to five blueprints.</p>
-    <label htmlFor="model">9router model</label>
-    <select id="model" value={model} onChange={e => update({ model: e.target.value, options: [], ...downstream })}>
-      {models.map(id => <option key={id}>{id}</option>)}
-    </select>
+    <small>Model · {model} <button className="ml-2 underline" onClick={() => update({ step: 0, error: '' })}>Change</button></small>
     <label htmlFor="idea">Project idea</label>
     <textarea id="idea" rows={4} maxLength={12000} value={idea} placeholder="A point-of-sale app for a small shop with unreliable internet…" onChange={e => {
       const idea = e.target.value

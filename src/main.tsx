@@ -3,15 +3,15 @@ import { Settings } from './features/settings/Settings'
 import { Idea } from './features/blueprint/Idea'
 import { Discuss } from './features/discuss/Discuss'
 import { Prompts } from './features/prompts/Prompts'
-import { update, useProject } from './store'
+import { lock, update, useProject } from './store'
 import './style.css'
 
 const steps = ['Settings', 'Idea', 'Discuss', 'Prompts']
 
 function App() {
-  const { step, models, selected, prompts, busy, error } = useProject()
+  const { step, key, selected, prompts, busy, error } = useProject()
   const Screen = [Settings, Idea, Discuss, Prompts][step]
-  const available = [true, models.length, selected, prompts.length]
+  const available = [true, key, key && selected, key && prompts.length]
   return <>
     <header>
       <div className="flex items-center gap-3">
@@ -21,7 +21,17 @@ function App() {
         </svg>
         The Architect
       </div>
-      <small><i className={models.length ? 'connected' : ''}/>{models.length ? 'Connected' : 'Local workspace'}</small>
+      <small>
+        <i className={key ? 'connected' : ''}/>
+        {key ? <>
+          <span className="hidden sm:inline">Key unlocked</span>
+          <button className="lock" disabled={!!busy} onClick={lock}>
+            <svg width="14" height="16" viewBox="0 0 16 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <rect x="2" y="8" width="12" height="9" rx="2"/><path d="M4.5 8V5a3.5 3.5 0 017 0V8M8 11v3"/>
+            </svg>Lock
+          </button>
+        </> : 'Local workspace'}
+      </small>
     </header>
     <main>
       <nav aria-label="Project steps">

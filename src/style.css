@@ -38,6 +38,32 @@ nav [aria-current], nav button:enabled:hover { color: #bd400b }
 nav [aria-current] span { color: white; background: var(--accent); border-color: var(--accent) }
 .panel { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: white; box-shadow: 0 10px 32px #23395809, 0 2px 4px #23395805; min-width: 0 }
 .settings { display: grid; grid-template-columns: 55% 45% }
+.lock, .key-actions, .field-heading { display: flex; align-items: center; gap: 8px }
+.lock { border: 1px solid var(--line); padding: 7px 12px; border-radius: 8px; color: #17293e; font-weight: 600 }
+.lock:enabled:hover { background: #f6f7f9 }
+.key-actions, .field-heading { justify-content: space-between; gap: 16px; margin: 18px 0 7px }
+.key-actions { padding-top: 18px; margin: 24px 0 0; border-top: 1px solid var(--line) }
+.field-heading label { margin: 0 }
+.field-heading button, .delete { font-size: 14px; font-weight: 600; color: #b5400d; flex-shrink: 0 }
+.field-heading button:disabled { color: #657489 }
+.field-heading button:enabled:hover, .delete:hover { text-decoration: underline }
+.delete { color: #ab3021 }
+.settings label:not(.field-heading label) { margin: 18px 0 7px }
+.settings input { padding-block: 11px }
+.settings .primary { margin-top: 22px }
+#privacy { display: block; margin-top: 9px }
+#model { padding-right: 34px }
+.chevron { position: absolute; top: 38%; right: 18px; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none }
+#model-list {
+  position: absolute; bottom: calc(100% + 6px); width: 100%; z-index: 1;
+  max-height: min(210px, 32vh); overflow-y: auto; overscroll-behavior: contain;
+  background: white; border: 1px solid #c9d2dd; border-radius: 8px; padding: 5px;
+  box-shadow: 0 6px 24px #17263821; font-size: 14px; overflow-wrap: anywhere;
+}
+#model-list > * { display: block; padding: 9px 10px; border-radius: 5px }
+[role=option] { cursor: pointer }
+[role=option]:hover, [role=option][aria-selected=true] { background: #e9f1f9 }
+.settings .model-error { display: block; padding: 8px; margin-top: 6px }
 form, section { padding: clamp(30px,4.2vw,58px); min-width: 0 }
 .eyebrow, .plate { font: 600 12px/1.5 Consolas, monospace; text-transform: uppercase; letter-spacing: 1.4px; color: #ba400c }
 h1 { margin: 10px 0 12px; font-size: clamp(30px,3vw,39px); letter-spacing: -.045em; font-weight: 650; line-height: 1.16 }
@@ -85,7 +111,9 @@ article, .option { display: grid; gap: 10px; width: 100%; text-align: left; marg
   header { padding-block: 13px }
   main { padding-block: 24px }
   nav { margin-bottom: 22px }
-  form { padding-block: 32px }
+  form { padding-block: 26px }
+  .settings input { padding-block: 9px }
+  .settings label:not(.field-heading label), .field-heading { margin-top: 12px }
   .plate { padding-block: 14px }
   aside svg { max-height: 426px }
 }
