@@ -1,10 +1,10 @@
 ﻿import { useEffect, useState } from 'react'
 import { drafts } from '../../lib/db'
-import { critique, generate, proposals, tasks } from '../../lib/llm/router'
+import { critique, generate, proposals, tasks } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
 
 export function Idea() {
-  const { idea, model, options, url, key, busy } = useProject()
+  const { idea, model, options, busy } = useProject()
   const [warning, warn] = useState(false)
   useEffect(() => {
     let active = true
@@ -26,11 +26,11 @@ export function Idea() {
     }}/>
     <small>{warning ? 'Local draft storage unavailable.' : 'This draft is saved in this browser. Clear the field to erase it.'}</small>
     <div><button className="primary" disabled={!idea.trim()} onClick={() => run('Designing blueprints…', async () => ({
-      options: (await generate({ url, key }, model, tasks.propose, { idea }, proposals)).blueprints, ...downstream,
+      options: (await generate(tasks.propose, { idea }, proposals)).blueprints, ...downstream,
     }))}>{busy || (options.length ? 'Regenerate blueprints' : 'Generate blueprints')}</button></div>
     {options.length > 0 && <h2>Choose a blueprint</h2>}
     {options.map((selected, i) => <button key={i} className="option" onClick={() => run('Reviewing blueprint…', async () => {
-      const { reply } = await generate({ url, key }, model, tasks.discuss, { idea, selected }, critique)
+      const { reply } = await generate(tasks.discuss, { idea, selected }, critique)
       return { selected, messages: [{ role: 'assistant', content: reply }], prompts: [], step: 2 }
     })}>
       <strong>{i + 1}. {selected.title}</strong>

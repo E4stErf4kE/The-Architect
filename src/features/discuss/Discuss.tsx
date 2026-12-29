@@ -1,9 +1,9 @@
 ﻿import { useState } from 'react'
-import { critique, generate, plan, tasks } from '../../lib/llm/router'
+import { critique, generate, plan, tasks } from '../../lib/llm'
 import { run, useProject } from '../../store'
 
 export function Discuss() {
-  const { idea, selected, messages, model, key, url, busy } = useProject()
+  const { idea, selected, messages, busy } = useProject()
   const [draft, setDraft] = useState('')
   if (!selected) return null
   const context = { idea, selected, messages }
@@ -20,12 +20,12 @@ export function Discuss() {
     <div className="flex flex-wrap gap-4">
       <button className="secondary" disabled={!draft.trim()} onClick={() => run('Reviewing…', async () => {
         const history = [...messages, { role: 'user' as const, content: draft }]
-        const { reply } = await generate({ url, key }, model, tasks.discuss, { ...context, messages: history }, critique)
+        const { reply } = await generate(tasks.discuss, { ...context, messages: history }, critique)
         setDraft('')
         return { messages: [...history, { role: 'assistant', content: reply }], prompts: [] }
       })}>Send feedback</button>
       <button className="primary" disabled={!!draft.trim()} onClick={() => run('Writing prompts…', async () => ({
-        ...await generate({ url, key }, model, tasks.plan, context, plan), step: 3,
+        ...await generate(tasks.plan, context, plan), step: 3,
       }))}>{busy || 'Generate prompts'}</button>
     </div>
   </section>

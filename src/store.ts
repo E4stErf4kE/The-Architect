@@ -1,5 +1,6 @@
 ﻿import { create } from 'zustand'
-import { defaultUrl, RouterError, type Blueprint } from './lib/llm/router'
+import { defaultUrl, RouterError } from './lib/llm/router'
+import type { Blueprint } from './lib/llm'
 
 type State = {
   step: number
