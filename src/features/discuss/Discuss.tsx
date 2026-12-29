@@ -9,8 +9,9 @@ export function Discuss() {
   const context = { idea, selected, messages }
   return <section>
     <p className="eyebrow">Step 03 / 04</p>
-    <h1>{selected.title}</h1>
+    <h1>{selected.name}</h1>
     <p>{selected.description}</p>
+    {!messages.length && busy && <article role="status">{busy}</article>}
     {messages.map(({ role, content }, i) => <article key={i} className={role}>
       <strong>{role === 'user' ? 'You' : 'Design review'}</strong>
       <div className="whitespace-pre-wrap">{content}</div>

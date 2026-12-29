@@ -1,0 +1,78 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, expect, it, vi } from 'vitest'
+import { chatJSON, defaultUrl, proposals, type Blueprint } from '../../lib/llm'
+import { BlueprintCard } from './BlueprintCard'
+import { blueprintMessages, blueprintPrompt } from './prompt'
+import { flowchartImage } from './renderFlowchart'
+
+const pos: Blueprint = {
+  name: 'Shop POS',
+  description: 'Ring up sales during an outage.',
+  angle: 'Offline checkout',
+  techStack: [{ name: 'Dexie', reason: 'Queue transactions locally' }],
+  flowchart: 'flowchart TD\n  A["Scan product"] --> B["Record sale"]',
+  mvpFeatures: ['Scan products'],
+  optionalFeatures: ['Print receipts'],
+  difficulty: 2,
+  estimate: 'One week',
+  skillsShown: ['Offline storage'],
+  dataModel: [{ entity: 'Sale', fields: ['id', 'amount'] }],
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('bounds blueprint choices and accepts both difficulty endpoints', () => {
+  for (const n of [0, 1, 5, 6]) {
+    expect(proposals.safeParse({ blueprints: Array(n).fill(pos) }).success).toBe(n === 1 || n === 5)
+  }
+  for (const difficulty of [1, 5]) {
+    expect(proposals.safeParse({ blueprints: [{ ...pos, difficulty, optionalFeatures: [] }] }).success).toBe(true)
+  }
+})
+
+it.each([
+  { difficulty: 0 }, { difficulty: 6 }, { difficulty: 1.5 }, { difficulty: '2' },
+  { name: '  ' }, { description: null }, { angle: undefined }, { flowchart: 10 },
+  { techStack: [{ name: 'Tool' }] }, { mvpFeatures: [] }, { optionalFeatures: [1] },
+  { estimate: 3 }, { skillsShown: [''] }, { dataModel: [{ entity: 'Sale', fields: [] }] },
+])('rejects incomplete or malformed card data %o', invalid => {
+  expect(proposals.safeParse({ blueprints: [{ ...pos, ...invalid }] }).success).toBe(false)
+})
+
+it('keeps the idea and optional preferences out of the system message', () => {
+  const shape = JSON.parse(blueprintPrompt.slice(blueprintPrompt.indexOf('{')))
+  expect(proposals.parse(shape).blueprints[0].flowchart).toContain('A["Start"]')
+  expect(blueprintMessages('Aplikasi POS', '', [])[1].content).toBe('{"idea":"Aplikasi POS"}')
+  expect(blueprintMessages('Aplikasi POS', 'Beginner', ['SQL'])).toEqual([
+    { role: 'system', content: blueprintPrompt },
+    { role: 'user', content: '{"idea":"Aplikasi POS","level":"Beginner","targetSkills":["SQL"]}' },
+  ])
+})
+
+it('keeps complete cards when one flowchart is broken, without requesting JSON repair', async () => {
+  const broken = { ...pos, name: 'Inventory <script>', flowchart: 'flowchart TD\n A["Unclosed"' }
+  const content = JSON.stringify({ blueprints: [pos, broken] })
+  const fetch = vi.fn(async () => Response.json({ choices: [{ message: { content } }] }))
+  vi.stubGlobal('fetch', fetch)
+  const result = await chatJSON(blueprintMessages('Aplikasi POS', '', []), proposals, {
+    connection: { url: defaultUrl, key: 'fixture', model: 'demo' },
+  })
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(result.blueprints).toEqual([pos, broken])
+  const [valid, invalid] = await Promise.all(result.blueprints.map(card => flowchartImage(card.flowchart)))
+  expect(valid?.src).toMatch(/^data:image\/svg\+xml/)
+  expect(invalid).toBeNull()
+  const card = renderToStaticMarkup(<BlueprintCard blueprint={broken} number={2}/>)
+  for (const text of ['Inventory &lt;script&gt;', pos.angle, pos.description, pos.estimate, 'Difficulty 2/5',
+    pos.techStack[0].name, pos.techStack[0].reason, ...pos.mvpFeatures, ...pos.optionalFeatures,
+    ...pos.skillsShown, pos.dataModel[0].entity, ...pos.dataModel[0].fields]) {
+    expect(card).toContain(text)
+  }
+})
+
+it('falls back for unsupported diagrams, embedded directives and more than 12 nodes', async () => {
+  const nodes = Array.from({ length: 13 }, (_, i) => 'N' + i).join(' --> ')
+  expect(await flowchartImage('sequenceDiagram\n A->>B: Hello')).toBeNull()
+  expect(await flowchartImage('flowchart TD\n%%{init: {}}%%\n A --> B')).toBeNull()
+  expect(await flowchartImage('flowchart TD\n' + nodes)).toBeNull()
+})

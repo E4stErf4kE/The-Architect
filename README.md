@@ -15,6 +15,8 @@ Open the localhost URL printed by Vite. In Settings, enter an API key created in
 
 Click **Test connection** to send a short chat request with the current settings. Loading the model list alone cannot verify your key or the provider connection. The test does not save anything or require a passphrase. To save the connection, create a passphrase of at least eight characters and click **Save & continue**.
 
+On **Idea**, describe a project in your preferred language. Optionally choose an experience level and select skills or enter your own, separated by commas. Click **Generate blueprints** to compare up to five approaches. If a flowchart cannot be drawn, the card shows its Mermaid source. Click **Choose blueprint** to start the design review.
+
 Keep the app on localhost. Do not deploy the build to GitHub Pages or another host. 9router rejects preflight requests from non-localhost origins with HTTP 401.
 
 ## Data and privacy
@@ -25,7 +27,7 @@ Settings saves only the base URL, model ID, random salt, IV and encrypted API ke
 
 If you forget your passphrase, use **Delete key** on the unlock screen to clear the saved connection and start over. This leaves your idea draft intact and does not revoke the key in 9router.
 
-The idea draft is saved separately in IndexedDB. Clear the idea field to remove its text. Discussions and prompts stay in memory. Review and copy the prompts before reloading.
+The idea draft is saved separately in IndexedDB. Clear the idea field to remove its text. The experience level, target skills, blueprints, discussions and prompts stay in memory. Review and copy the prompts before reloading.
 
 ## Checks
 

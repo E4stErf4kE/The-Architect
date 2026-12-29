@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useProject } from '../../store'
-import { chat, chatJSON, critique, defaultUrl, generate, models, plan, proposals, tasks } from './index'
+import { chat, chatJSON, critique, defaultUrl, generate, models, plan, tasks } from './index'
 
 const connection = { url: defaultUrl, key: 'fixture', model: 'demo' }
 const messages = [{ role: 'user', content: 'Review this idea.' }] as const
@@ -157,13 +157,6 @@ it('accepts the loopback address and trims trailing slashes', async () => {
   vi.stubGlobal('fetch', fetch)
   await models({ ...connection, url: 'http://127.0.0.1:20128/v1/' })
   expect(fetch).toHaveBeenCalledWith('http://127.0.0.1:20128/v1/models', expect.anything())
-})
-
-it('bounds blueprint choices', () => {
-  const item = { title: 'A', description: 'B', tradeoff: 'C' }
-  for (const n of [0, 1, 5, 6]) {
-    expect(proposals.safeParse({ blueprints: Array(n).fill(item) }).success).toBe(n === 1 || n === 5)
-  }
 })
 
 it('does not request a URL containing the key', async () => {

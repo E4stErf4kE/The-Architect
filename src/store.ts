@@ -8,6 +8,8 @@ type State = {
   key: string
   model: string
   idea: string
+  level: string
+  targetSkills: string
   options: Blueprint[]
   selected?: Blueprint
   messages: { role: 'user' | 'assistant', content: string }[]
@@ -18,7 +20,7 @@ type State = {
 
 export const downstream = { selected: undefined, messages: [], prompts: [] }
 export const useProject = create<State>(() => ({
-  step: 0, url: defaultUrl, key: '', model: '', idea: '', options: [],
+  step: 0, url: defaultUrl, key: '', model: '', idea: '', level: '', targetSkills: '', options: [],
   ...downstream, busy: '', error: '',
 }))
 export const update = useProject.setState

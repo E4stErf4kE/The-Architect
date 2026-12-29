@@ -1,11 +1,25 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { drafts } from '../../lib/db'
-import { critique, generate, proposals, tasks } from '../../lib/llm'
+import { chatJSON, proposals } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
+import { blueprintMessages } from './prompt'
+import { BlueprintCard } from './BlueprintCard'
+import { PlanDrawing } from './PlanDrawing'
+import './idea.css'
+
+const levels = ['', 'Beginner', 'Intermediate', 'Advanced']
+const suggestions = ['UI design', 'APIs', 'SQL', 'Testing', 'DevOps']
+
+function edit(changes: { idea: string } | { level: string } | { targetSkills: string }) {
+  update({ ...changes, options: [], ...downstream, error: '' })
+}
 
 export function Idea() {
-  const { idea, model, options, busy } = useProject()
+  const { idea, level, targetSkills, model, key, options, busy, error } = useProject()
   const [warning, warn] = useState(false)
+  const results = useRef<HTMLHeadingElement>(null)
+  const skills = targetSkills.split(',').map(skill => skill.trim()).filter(Boolean)
+
   useEffect(() => {
     let active = true
     drafts.get('current').then(draft => {
@@ -13,30 +27,78 @@ export function Idea() {
     }).catch(() => warn(true))
     return () => { active = false }
   }, [])
-  return <section>
-    <p className="eyebrow">Step 02 / 04</p>
-    <h1>What are you building?</h1>
-    <p>Describe the people, the problem, and any constraints. Compare up to five blueprints.</p>
-    <small>Model · {model} <button className="ml-2 underline" onClick={() => update({ step: 0, error: '' })}>Change</button></small>
-    <label htmlFor="idea">Project idea</label>
-    <textarea id="idea" rows={4} maxLength={12000} value={idea} placeholder="A point-of-sale app for a small shop with unreliable internet…" onChange={e => {
-      const idea = e.target.value
-      update({ idea, options: [], ...downstream, error: '' })
-      drafts.put({ id: 'current', idea }).catch(() => warn(true))
-    }}/>
-    <small>{warning ? 'Local draft storage unavailable.' : 'This draft is saved in this browser. Clear the field to erase it.'}</small>
-    <div><button className="primary" disabled={!idea.trim()} onClick={() => run('Designing blueprints…', async () => ({
-      options: (await generate(tasks.propose, { idea }, proposals)).blueprints, ...downstream,
-    }))}>{busy || (options.length ? 'Regenerate blueprints' : 'Generate blueprints')}</button></div>
-    {options.length > 0 && <h2>Choose a blueprint</h2>}
-    {options.map((selected, i) => <button key={i} className="option" onClick={() => run('Reviewing blueprint…', async () => {
-      const { reply } = await generate(tasks.discuss, { idea, selected }, critique)
-      return { selected, messages: [{ role: 'assistant', content: reply }], prompts: [], step: 2 }
-    })}>
-      <strong>{i + 1}. {selected.title}</strong>
-      <span>{selected.description}</span>
-      <span><b>Tradeoff</b> · {selected.tradeoff}</span>
-      <b className="text-orange-700">Discuss this blueprint →</b>
-    </button>)}
-  </section>
+
+  useEffect(() => {
+    if (options.length) results.current?.focus()
+  }, [options])
+
+  return <>
+    <div className="panel">
+      <div className="idea-editor">
+        <form onSubmit={event => {
+          event.preventDefault()
+          if (!idea.trim()) return
+          run('Designing blueprints…', async () => {
+            const data = await chatJSON(blueprintMessages(idea, level, skills), proposals)
+            return { options: data.blueprints, ...downstream }
+          })
+        }}>
+          <p className="eyebrow">Step 02 / 04</p>
+          <h1>What are you building?</h1>
+          <p>Describe your idea to compare up to five project blueprints.</p>
+          <div className="field-heading">
+            <label htmlFor="idea">Project idea</label>
+            <small id="draft-note">{warning ? 'Local draft unavailable' : 'Autosaves in this browser'}</small>
+          </div>
+          <textarea id="idea" rows={4} required maxLength={12000} value={idea} aria-describedby="draft-note"
+            placeholder="A point-of-sale app for a small shop with unreliable internet…"
+            onChange={event => {
+              const text = event.target.value
+              if (key && text.includes(key)) {
+                update({ error: 'Keep the 9router API key out of your idea draft.' })
+                return
+              }
+              edit({ idea: text })
+              drafts.put({ id: 'current', idea: text }).catch(() => warn(true))
+            }}/>
+          <fieldset className="experience">
+            <legend>Experience level <small>Optional</small></legend>
+            <div>
+              {levels.map(value => <label key={value}>
+                <input type="radio" name="level" value={value} checked={level === value}
+                  onChange={() => edit({ level: value })}/>
+                {value || 'Any level'}
+              </label>)}
+            </div>
+          </fieldset>
+          <label htmlFor="skills">Target skills <small>Optional</small></label>
+          <input id="skills" placeholder="Separate skills with commas" maxLength={500}
+            value={targetSkills} onChange={event => edit({ targetSkills: event.target.value })}/>
+          <div className="suggestions">
+            {suggestions.map(skill => {
+              const matches = (item: string) => item.toLowerCase() === skill.toLowerCase()
+              const active = skills.some(matches)
+              const next = (active ? skills.filter(item => !matches(item)) : [...skills, skill]).join(', ')
+              return <button key={skill} type="button" aria-pressed={active} disabled={next.length > 500}
+                onClick={() => edit({ targetSkills: next })}>
+                <span aria-hidden="true">{active ? '✓' : '+'}</span> {skill}
+              </button>
+            })}
+          </div>
+          <button className="primary w-full" disabled={!idea.trim()} aria-live="polite">
+            {busy || (options.length ? 'Regenerate blueprints' : 'Generate blueprints')}
+          </button>
+          <small className="idea-model">Model · {model}
+            <button type="button" onClick={() => update({ step: 0, error: '' })}>Change</button>
+          </small>
+        </form>
+        <PlanDrawing/>
+      </div>
+      {error && <div role="alert">{error}</div>}
+    </div>
+    {options.length > 0 && <>
+      <h2 ref={results} tabIndex={-1}>Choose a blueprint</h2>
+      {options.map((option, i) => <BlueprintCard key={i} blueprint={option} number={i + 1}/>)}
+    </>}
+  </>
 }

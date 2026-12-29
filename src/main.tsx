@@ -40,9 +40,9 @@ function App() {
           <span>{i < step ? '✓' : i + 1}</span>{name}
         </button>)}
       </nav>
-      <fieldset disabled={!!busy} className={step ? 'panel narrow' : 'panel'}>
+      <fieldset disabled={!!busy} className={step === 1 ? 'idea-page' : step ? 'panel narrow' : 'panel'}>
         <Screen/>
-        {error && <div role="alert">{error}</div>}
+        {error && step !== 1 && <div role="alert">{error}</div>}
       </fieldset>
     </main>
   </>

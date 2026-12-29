@@ -7,7 +7,7 @@ export function Prompts() {
   return <section>
     <p className="eyebrow">Step 04 / 04</p>
     <h1>Implementation prompts</h1>
-    <p>{selected?.title} · Review each prompt before sending it to your coding agent in order.</p>
+    <p>{selected?.name} · Review each prompt before sending it to your coding agent in order.</p>
     {prompts.map(({ title, prompt }, i) => <article key={i}>
       <div className="flex justify-between gap-4">
         <strong>{i + 1}. {title}</strong>

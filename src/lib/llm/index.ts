@@ -51,7 +51,23 @@ export async function chatJSON<T>(
 
 const line = z.string().trim().min(1).max(200)
 const paragraph = z.string().trim().min(1).max(12000)
-const blueprint = z.object({ title: line, description: paragraph, tradeoff: paragraph })
+const blueprint = z.object({
+  name: line,
+  description: paragraph,
+  angle: paragraph,
+  techStack: z.array(z.object({ name: line, reason: paragraph })).min(1).max(30),
+  // Mermaid handles syntax and size limits so a broken diagram can still show its source.
+  flowchart: z.string().trim(),
+  mvpFeatures: z.array(paragraph).min(1).max(30),
+  optionalFeatures: z.array(paragraph).max(30),
+  difficulty: z.int().min(1).max(5),
+  estimate: line,
+  skillsShown: z.array(line).min(1).max(30),
+  dataModel: z.array(z.object({
+    entity: line,
+    fields: z.array(line).min(1).max(100),
+  })).min(1).max(30),
+})
 export type Blueprint = z.infer<typeof blueprint>
 export const proposals = z.object({ blueprints: z.array(blueprint).min(1).max(5) })
 export const critique = z.object({ reply: paragraph })
@@ -65,7 +81,6 @@ export function generate<T>(task: string, context: object, schema: z.ZodType<T>)
 }
 
 export const tasks = {
-  propose: 'Offer 1 to 5 distinct practical approaches, including scope, stack and risks. Format {"blueprints":[{"title":"...","description":"...","tradeoff":"..."}]}',
   discuss: 'Review the selected blueprint. Challenge assumptions, identify concrete risks, recommend tradeoffs and ask a focused question. Respond to the latest feedback if present. Format {"reply":"..."}',
   plan: 'Write sequential, self-contained implementation prompts for a coding agent using the chosen blueprint and decisions. Include acceptance checks and tests in each step. Maximum 30. Format {"prompts":[{"title":"...","prompt":"..."}]}',
 }
