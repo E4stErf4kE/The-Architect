@@ -1,1 +1,83 @@
 ﻿@import "tailwindcss";
+
+:root {
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: #172638;
+  background: #f6f7f9;
+  --muted: #57677a;
+  --accent: #d8490c;
+  --line: #d9dfe6;
+}
+button:enabled { cursor: pointer }
+button:focus-visible, input:focus, textarea:focus, select:focus {
+  outline: 3px solid #f8b48c;
+  outline-offset: 2px;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 6%;
+  background: white;
+  border-bottom: 1px solid var(--line);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -.8px;
+}
+small { font-size: 13px; color: var(--muted); letter-spacing: 0; font-weight: 400 }
+header small { display: flex; align-items: center; gap: 10px; font-weight: 500 }
+i { width: 8px; height: 8px; border-radius: 100%; background: #748394; box-shadow: 0 0 0 4px #eff2f5 }
+i.connected { background: #198362; box-shadow: 0 0 0 4px #e0f7ed }
+main { max-width: 1060px; margin: 0 auto; padding: clamp(30px,6vh,72px) 24px 60px }
+nav { display: flex; align-items: center; max-width: 740px; margin: 0 auto 38px }
+nav button { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; color: var(--muted) }
+nav button + button { flex: 1 }
+nav button + button:before { content: ''; height: 1px; flex: 1; margin: 0 10px 0 20px; background: #cdd4de }
+nav span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid #ccd4de; background: white; font-size: 14px }
+nav [aria-current], nav button:enabled:hover { color: #bd400b }
+nav [aria-current] span { color: white; background: var(--accent); border-color: var(--accent) }
+.panel { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: white; box-shadow: 0 10px 32px #23395809, 0 2px 4px #23395805; min-width: 0 }
+.settings { display: grid; grid-template-columns: 55% 45% }
+form, section { padding: clamp(30px,4.2vw,58px); min-width: 0 }
+.eyebrow, .plate { font: 600 12px/1.5 Consolas, monospace; text-transform: uppercase; letter-spacing: 1.4px; color: #ba400c }
+h1 { margin: 10px 0 12px; font-size: clamp(30px,3vw,39px); letter-spacing: -.045em; font-weight: 650; line-height: 1.16 }
+p { color: var(--muted); line-height: 1.55; max-width: 44ch }
+label { display: block; margin: 24px 0 8px; font-size: 14px; font-weight: 600 }
+input, textarea, select { display: block; width: 100%; padding: 13px 15px; border: 1px solid #c9d2dd; border-radius: 8px; font-size: 15px; background: white }
+textarea { resize: vertical }
+.eye { position: absolute; right: 0; top: 0; height: 100%; padding: 0 15px; color: var(--muted) }
+.primary, .secondary { margin-top: 30px; padding: 14px 22px; border-radius: 8px; font-weight: 600; color: white; background: #17293e; font-size: 15px }
+.primary:after { content: ' →'; margin-left: 8px; font-size: 19px; line-height: 1 }
+.primary:enabled:hover { background: #294665 }
+.primary:disabled, .secondary:disabled { opacity: .75 }
+.secondary { background: #e9eef5; color: #162941 }
+aside {
+  --left: #f5faff; --right: #bccfe1; --top: #e5eff8;
+  display: flex; flex-direction: column; justify-content: space-between;
+  border-left: 1px solid #d5e1ec;
+  background-color: #e9f1f9;
+  background-image: linear-gradient(#688aaf19 1px, transparent 1px), linear-gradient(90deg,#688aaf19 1px, transparent 1px);
+  background-size: 23px 23px;
+}
+.plate { display: flex; justify-content: space-between; color: #526f8d; font-size: 11px; padding: 24px }
+.glass { --left: #adc8e1; --right: #7497b6 }
+.roof { --left: #ffae77; --right: #f9894d; --top: #ffe1ca; stroke: #c8551e }
+.narrow { max-width: 800px; margin: auto; overflow-wrap: anywhere }
+.narrow p { max-width: none }
+h2 { font-size: 23px; font-weight: 600; margin-top: 34px }
+article, .option { display: grid; gap: 10px; width: 100%; text-align: left; margin-top: 20px; padding: 22px; background: #f4f7fa; border: 1px solid var(--line); border-radius: 12px }
+.option:hover { border-color: var(--accent) }
+.user { background: #fff5ee }
+[role=alert] { background: #fff2ea; color: #912c0b; padding: 18px 26px }
+@media(max-width: 760px) {
+  .settings { display: block }
+  aside { display: none }
+  header { padding: 16px; font-size: 18px }
+  header small { font-size: 11px }
+  main { padding: 28px 14px }
+  nav { justify-content: space-around; margin-bottom: 26px }
+  nav button { flex-direction: column; font-size: 13px; gap: 6px; flex: 1 }
+  nav button + button:before { display: none }
+  form, section { padding: 30px 22px }
+  small svg { flex-shrink: 0 }
+}
