@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { models, RouterError, type Connection } from '../../lib/llm/router'
+import { models, RouterError, type Connection } from '../../lib/llm'
 
 type Props = {
   connection: Connection

@@ -11,7 +11,9 @@ npm ci
 npm run dev
 ```
 
-Open the localhost URL printed by Vite. In Settings, enter an API key created in the 9router dashboard. The base URL defaults to http://localhost:20128/v1 and accepts only localhost or 127.0.0.1. Click **Load models** to search the list or type a model ID directly. Choose a model that follows JSON instructions. Create a passphrase of at least eight characters and click **Save & continue**.
+Open the localhost URL printed by Vite. In Settings, enter an API key created in the 9router dashboard. The base URL defaults to http://localhost:20128/v1 and accepts only localhost or 127.0.0.1. Click **Load models** to search the list or type a model ID directly. Choose a model that follows JSON instructions.
+
+Click **Test connection** to send a short chat request with the current settings. Loading the model list alone cannot verify your key or the provider connection. The test does not save anything or require a passphrase. To save the connection, create a passphrase of at least eight characters and click **Save & continue**.
 
 Keep the app on localhost. Do not deploy the build to GitHub Pages or another host. 9router rejects preflight requests from non-localhost origins with HTTP 401.
 

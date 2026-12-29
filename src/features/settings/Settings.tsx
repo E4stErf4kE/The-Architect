@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { decryptKey, encryptKey } from '../../lib/crypto/key'
 import { deleteSettings, readSettings, saveSettings, updateSettings, type SavedSettings } from '../../lib/db'
-import { defaultUrl, endpoint } from '../../lib/llm/router'
+import { chat, defaultUrl, endpoint, RouterError } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
 import { Drawing } from './Drawing'
 import { ModelPicker } from './ModelPicker'
@@ -69,9 +69,41 @@ function ConnectionForm() {
   const [model, setModel] = useState(project.model)
   const [newKey, setNewKey] = useState('')
   const [visible, show] = useState(false)
+  const [test, setTest] = useState<{ status: 'testing' | 'success' | 'error', message: string }>()
+  const request = useRef<AbortController | null>(null)
   const passphrase = useRef<HTMLInputElement>(null)
   const key = project.key || newKey.trim()
   const base = endpoint.safeParse(url)
+
+  useEffect(() => {
+    setTest(undefined)
+    return () => request.current?.abort()
+  }, [url, key, model])
+
+  async function testConnection() {
+    if (test?.status === 'testing') {
+      request.current?.abort()
+      setTest(undefined)
+      return
+    }
+    update({ error: '' })
+    if (!key) return setTest({ status: 'error', message: 'Enter your 9router API key.' })
+
+    const controller = new AbortController()
+    request.current = controller
+    setTest({ status: 'testing', message: 'Waiting for the model to respond…' })
+    try {
+      await chat([{ role: 'user', content: 'Reply with only OK.' }], {
+        connection: { url, key, model }, signal: controller.signal,
+      })
+      if (!controller.signal.aborted) setTest({ status: 'success', message: 'Connection successful. The model responded.' })
+    } catch (error) {
+      if (!controller.signal.aborted) setTest({
+        status: 'error',
+        message: error instanceof RouterError ? error.message : 'Could not test the connection. Try again.',
+      })
+    }
+  }
 
   function save() {
     if (!base.success) return update({ error: 'Use a local URL on localhost or 127.0.0.1, such as ' + defaultUrl + '.' })
@@ -119,7 +151,15 @@ function ConnectionForm() {
         placeholder="At least 8 characters" aria-describedby="privacy"/>
       <small id="privacy">Your key is encrypted in this browser. You’ll need this passphrase after a reload or when you lock the key.</small>
     </>}
-    <button className="primary w-full">{project.busy || 'Save & continue'}</button>
+    <div className="connection-actions">
+      <button type="button" className="secondary" onClick={testConnection}>
+        {test?.status === 'testing' ? 'Cancel test' : 'Test connection'}
+      </button>
+      <button className="primary" disabled={test?.status === 'testing'}>{project.busy || 'Save & continue'}</button>
+    </div>
+    {test && <small role={test.status === 'error' ? 'alert' : 'status'} className={'connection-result ' + test.status}>
+      {test.message}
+    </small>}
     {project.key && <div className="key-actions">
       <small>To replace the API key, delete the saved key first.</small>
       <DeleteKey/>
