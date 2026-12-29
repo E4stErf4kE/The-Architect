@@ -81,3 +81,11 @@ article, .option { display: grid; gap: 10px; width: 100%; text-align: left; marg
   form, section { padding: 30px 22px }
   small svg { flex-shrink: 0 }
 }
+@media(min-width: 761px) and (max-height: 800px) {
+  header { padding-block: 13px }
+  main { padding-block: 24px }
+  nav { margin-bottom: 22px }
+  form { padding-block: 32px }
+  .plate { padding-block: 14px }
+  aside svg { max-height: 426px }
+}
