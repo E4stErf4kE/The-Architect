@@ -1,0 +1,36 @@
+﻿import { create } from 'zustand'
+import { defaultUrl, RouterError, type Blueprint } from './lib/llm/router'
+
+type State = {
+  step: number
+  url: string
+  key: string
+  models: string[]
+  model: string
+  idea: string
+  options: Blueprint[]
+  selected?: Blueprint
+  messages: { role: 'user' | 'assistant', content: string }[]
+  prompts: { title: string, prompt: string }[]
+  busy: string
+  error: string
+}
+
+export const downstream = { selected: undefined, messages: [], prompts: [] }
+export const useProject = create<State>(() => ({
+  step: 0, url: defaultUrl, key: '', models: [], model: '', idea: '', options: [],
+  ...downstream, busy: '', error: '',
+}))
+export const update = useProject.setState
+
+export async function run(busy: string, action: () => Promise<Partial<State>>) {
+  if (useProject.getState().busy) return
+  update({ busy, error: '' })
+  try {
+    update(await action())
+  } catch (error) {
+    update({ error: error instanceof RouterError ? error.message : 'Could not reach 9router. Check that it is running at the configured URL and try again.' })
+  } finally {
+    update({ busy: '' })
+  }
+}
