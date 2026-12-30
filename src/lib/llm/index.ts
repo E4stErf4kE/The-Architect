@@ -28,13 +28,17 @@ function validate<T>(content: string, schema: z.ZodType<T>) {
 export async function chatJSON<T>(
   messages: readonly Message[],
   schema: z.ZodType<T>,
-  { connection = useProject.getState(), signal }: ChatOptions = {},
+  { connection = useProject.getState(), signal, historyLimit }: ChatOptions & { historyLimit?: number } = {},
 ): Promise<T> {
   // Both attempts use the original settings and share the same time limit.
   const limit = deadline(signal)
   let conversation = messages
   for (let attempt = 0; attempt < 2; attempt++) {
-    const content = await complete(connection, conversation, limit)
+    // Keep the system prompt and count repair messages against the same history limit.
+    const request = historyLimit && conversation.length > historyLimit
+      ? [...conversation.filter(m => m.role === 'system'), ...conversation.filter(m => m.role !== 'system').slice(-historyLimit)]
+      : conversation
+    const content = await complete(connection, request, limit)
     const result = validate(content, schema)
     if (result.success) {
       if (JSON.stringify(result.data)?.includes(connection.key)) break
@@ -85,7 +89,13 @@ export function proposalsFor(count: BlueprintCount) {
   })
 }
 
-export const critique = z.object({ reply: paragraph })
+export const critique = z.object({
+  reply: paragraph,
+  verdict: z.enum(['agree', 'caution', 'alternative']),
+  impact: line,
+  proposal: blueprint.nullable(),
+})
+export type Critique = z.infer<typeof critique>
 export const plan = z.object({ prompts: z.array(z.object({ title: line, prompt: paragraph })).min(1).max(30) })
 
 export function generate<T>(task: string, context: object, schema: z.ZodType<T>) {
@@ -96,6 +106,5 @@ export function generate<T>(task: string, context: object, schema: z.ZodType<T>)
 }
 
 export const tasks = {
-  discuss: 'Review the selected blueprint. Challenge assumptions, identify concrete risks, recommend tradeoffs and ask a focused question. Respond to the latest feedback if present. Format {"reply":"..."}',
   plan: 'Write sequential, self-contained implementation prompts for a coding agent using the chosen blueprint and decisions. In the first prompt, tell the agent to create AGENTS.md stating that the project runs locally, stays ready to deploy and must not set up deployment. Require environment variables, a .env.example, no hardcoded secrets and a verified production build. Include acceptance checks and tests in each step. Maximum 30. Format {"prompts":[{"title":"...","prompt":"..."}]}',
 }

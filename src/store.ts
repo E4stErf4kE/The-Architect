@@ -1,6 +1,7 @@
 ﻿import { create } from 'zustand'
 import { defaultUrl, RouterError } from './lib/llm/router'
 import type { Blueprint, BlueprintCount } from './lib/llm'
+import type { DiscussionMessage } from './features/discuss/review'
 
 type State = {
   step: number
@@ -13,7 +14,7 @@ type State = {
   blueprintCount: BlueprintCount
   options: Blueprint[]
   selected?: Blueprint
-  messages: { role: 'user' | 'assistant', content: string }[]
+  messages: DiscussionMessage[]
   prompts: { title: string, prompt: string }[]
   busy: string
   error: string

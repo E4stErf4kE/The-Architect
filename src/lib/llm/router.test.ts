@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { useProject } from '../../store'
-import { chat, chatJSON, critique, defaultUrl, generate, models, plan, tasks } from './index'
+import { chat, chatJSON, defaultUrl, generate, models, plan, tasks } from './index'
 import { LOCAL_SCOPE } from './scope'
 
 const connection = { url: defaultUrl, key: 'fixture', model: 'demo' }
 const messages = [{ role: 'user', content: 'Review this idea.' }] as const
+const reply = z.object({ reply: z.string().trim() })
 const completion = (content: string, finish_reason = 'stop') =>
   Response.json({ choices: [{ message: { content }, finish_reason }] })
 
@@ -16,12 +18,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('ends review and implementation requests with local scope', async () => {
+it('ends implementation requests with local scope', async () => {
   const fetch = vi.fn()
-    .mockResolvedValueOnce(completion('{"reply":"OK"}'))
     .mockResolvedValueOnce(completion('{"prompts":[{"title":"Setup","prompt":"Create AGENTS.md"}]}'))
   vi.stubGlobal('fetch', fetch)
-  await generate(tasks.discuss, {}, critique)
   await generate(tasks.plan, {}, plan)
   for (const [, request] of fetch.mock.calls) {
     expect(JSON.parse(request.body).messages[0].content.endsWith(LOCAL_SCOPE)).toBe(true)
@@ -45,7 +45,7 @@ it.each(['{"reply":" OK "}', '```json\n{"reply":" OK "}\n```', '```\n{"reply":" 
   'validates and returns the parsed Zod result for %s', async content => {
     const fetch = vi.fn().mockResolvedValue(completion(content))
     vi.stubGlobal('fetch', fetch)
-    expect(await chatJSON(messages, critique)).toEqual({ reply: 'OK' })
+    expect(await chatJSON(messages, reply)).toEqual({ reply: 'OK' })
     expect(fetch).toHaveBeenCalledOnce()
   },
 )
@@ -56,7 +56,7 @@ it.each([
 ] as const)('sends feedback about %s once and validates the correction', async (broken, feedback) => {
   const fetch = vi.fn().mockResolvedValueOnce(completion(broken)).mockResolvedValueOnce(completion('{"reply":"OK"}'))
   vi.stubGlobal('fetch', fetch)
-  expect(await chatJSON(messages, critique)).toEqual({ reply: 'OK' })
+  expect(await chatJSON(messages, reply)).toEqual({ reply: 'OK' })
   expect(fetch).toHaveBeenCalledTimes(2)
   expect(JSON.parse(fetch.mock.calls[1][1].body).messages).toEqual([
     ...messages,
@@ -68,7 +68,7 @@ it.each([
 it('reports truncation without sending a partial answer back for correction', async () => {
   const fetch = vi.fn().mockResolvedValue(completion('{"reply":', 'length'))
   vi.stubGlobal('fetch', fetch)
-  await expect(chatJSON(messages, critique)).rejects.toThrow(/response was cut off/)
+  await expect(chatJSON(messages, reply)).rejects.toThrow(/response was cut off/)
   expect(fetch).toHaveBeenCalledOnce()
 })
 
@@ -80,7 +80,7 @@ it.each([
 ] as const)('does not retry HTTP %i (%s)', async (status, body, error) => {
   const fetch = vi.fn().mockResolvedValue(new Response(body, { status }))
   vi.stubGlobal('fetch', fetch)
-  await expect(chatJSON(messages, critique)).rejects.toThrow(error)
+  await expect(chatJSON(messages, reply)).rejects.toThrow(error)
   expect(fetch).toHaveBeenCalledOnce()
 })
 
@@ -111,7 +111,7 @@ it('reports rate limiting after two retries', async () => {
   vi.useFakeTimers()
   const fetch = vi.fn(async () => new Response(null, { status: 429 }))
   vi.stubGlobal('fetch', fetch)
-  const result = expect(chatJSON(messages, critique)).rejects.toThrow(/rate limit.*429/)
+  const result = expect(chatJSON(messages, reply)).rejects.toThrow(/rate limit.*429/)
   await vi.runAllTimersAsync()
   await result
   expect(fetch).toHaveBeenCalledTimes(3)

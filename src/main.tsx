@@ -1,13 +1,15 @@
 ﻿import { createRoot } from 'react-dom/client'
+import { lazy, Suspense } from 'react'
 import { Settings } from './features/settings/Settings'
 import { Idea } from './features/blueprint/Idea'
-import { Discuss } from './features/discuss/Discuss'
 import { Prompts } from './features/prompts/Prompts'
 import { lock, update, useProject } from './store'
 import { ThemeContext, useTheme } from './theme'
 import './style.css'
 
 const steps = ['Settings', 'Idea', 'Discuss', 'Prompts']
+const Discuss = lazy(() => import('./features/discuss/Discuss').then(module => ({ default: module.Discuss })))
+const layouts = ['panel', 'idea-page', 'discuss-page', 'panel narrow']
 
 function App() {
   const { theme, toggleTheme } = useTheme()
@@ -54,9 +56,9 @@ function App() {
           <span>{i < step ? '✓' : i + 1}</span>{name}
         </button>)}
       </nav>
-      <fieldset disabled={!!busy} className={step === 1 ? 'idea-page' : step ? 'panel narrow' : 'panel'}>
-        <Screen/>
-        {error && step !== 1 && <div role="alert">{error}</div>}
+      <fieldset disabled={!!busy && step !== 2} className={layouts[step]}>
+        <Suspense fallback={<p role="status">Loading…</p>}><Screen/></Suspense>
+        {error && step !== 1 && step !== 2 && <div role="alert">{error}</div>}
       </fieldset>
     </main>
   </ThemeContext>

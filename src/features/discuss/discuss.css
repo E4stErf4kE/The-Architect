@@ -1,0 +1,79 @@
+.discuss-page { min-width: 0; overflow-wrap: anywhere }
+.discussion-heading, .review-heading, .proposal-actions, .undo, .composer, .composer button {
+  display: flex; align-items: center; gap: 10px;
+}
+.discussion-heading { justify-content: space-between; flex-wrap: wrap }
+.discussion-heading h1 { margin: 4px 0 0; font-size: clamp(27px, 2.5vw, 33px) }
+.discussion-heading .primary { margin: 0; padding: 11px 18px }
+.undo { gap: 7px; padding: 7px 12px; border: 1px solid var(--control-line); border-radius: 8px; font-weight: 600 }
+.undo:disabled { color: var(--muted); border-color: var(--line) }
+.undo:enabled:hover, .proposal .secondary:hover { background: var(--page) }
+.discussion { margin-top: 18px; overflow: clip; --gutter: 24px }
+.discussion p { max-width: none }
+.discussion [role=log] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 22px var(--gutter) }
+.discussion [role=log]:empty { display: none }
+.discussion [role=log] > * { scroll-margin-block: 16px 136px }
+.discussion [role=status] { font-size: 15px }
+.discussion .user {
+  justify-self: end; white-space: pre-wrap; max-width: 85%; padding: 12px 18px;
+  border-radius: 14px 14px 3px 14px; font-size: 15px;
+}
+.discussion .user strong { display: block; margin-bottom: 3px; color: var(--link); font-size: 13px }
+.review-heading { font-size: 15px }
+.review-heading svg { color: var(--blue-ink) }
+.verdict { padding: 3px 10px; border-radius: 20px; font-size: 13px; font-weight: 600 }
+.verdict.agree { background: light-dark(#e0f7ed, #193e39); color: light-dark(#106247, #93edc6) }
+.verdict.caution { background: light-dark(#fff0d2, #48331c); color: light-dark(#89490c, #ffce87) }
+.verdict.alternative { background: var(--soft-blue); color: var(--blue-ink) }
+.review-text { margin: 10px 0; font-size: 15px; line-height: 1.6 }
+.review-text p { color: inherit; line-height: inherit }
+.review-text > * + *, .review-text li + li { margin-top: 8px }
+.review-text :is(h1,h2,h3,h4,h5,h6) { font-size: 16px; font-weight: 650; letter-spacing: normal; margin: 14px 0 6px }
+.review-text ul, .review-text ol { padding-left: 22px; list-style: disc }
+.review-text ol { list-style: decimal }
+.review-text a { text-decoration: underline; color: var(--link) }
+.review-text blockquote { color: var(--muted); border-left: 3px solid var(--control-line); padding-left: 12px }
+.review-text pre, .review-text code { background: var(--page); font-size: 14px; border-radius: 5px }
+.review-text pre { white-space: pre-wrap; padding: 12px }
+.review-text :not(pre) > code { padding: 2px 4px }
+.impact, .past-proposal { font-size: 14px }
+.impact strong { color: var(--blue-ink); margin-right: 5px }
+.past-proposal { margin-top: 12px }
+.past-proposal summary { color: var(--blue-ink); font-weight: 600; cursor: pointer }
+.proposal { margin-top: 16px; padding: 15px 18px; border: 1px solid var(--line); border-radius: 12px }
+.proposal h2 { margin: 0; font-size: 16px }
+.changes { margin-top: 10px; font-size: 14px }
+.changes > div { display: grid; grid-template-columns: 145px minmax(0, 1fr); gap: 8px; padding-block: 5px }
+.changes dt { font-weight: 600; padding-top: 4px }
+.changes dd { display: grid; gap: 3px }
+.changes del, .changes ins {
+  display: flex; gap: 10px; padding: 4px 10px; border-radius: 5px; white-space: pre-wrap; text-decoration: none;
+}
+.changes del { color: light-dark(#923929, #ffb4a8); background: light-dark(#fff0ec, #422929) }
+.changes ins { color: light-dark(#176047, #9be6c5); background: light-dark(#eaf8f1, #193b36) }
+.changes del::before, .changes ins::before { content: '−'; font-weight: 700 }
+.changes ins::before { content: '+' }
+.proposal-actions { justify-content: flex-end; margin-top: 12px }
+.proposal-actions button, .composer button, .discussion .retry { margin: 0; padding: 9px 18px; font-size: 14px }
+.proposal-actions .primary:after, .composer .primary:after { content: none }
+.proposal-actions .secondary { background: var(--surface); border: 1px solid var(--control-line) }
+.discussion .retry { margin: 14px var(--gutter) }
+.composer {
+  position: sticky; bottom: 0; align-items: end; gap: 14px; padding: 16px var(--gutter);
+  background: var(--surface); border-top: 1px solid var(--line);
+}
+.composer textarea { flex: 1; min-width: 0; min-height: 64px; padding: 10px 12px }
+.composer button { flex: none; white-space: nowrap }
+.composer button:disabled { background: var(--soft-blue); color: var(--blue-ink); opacity: 1 }
+@media (max-width: 760px) {
+  .discussion { --gutter: 16px }
+  .changes > div { grid-template-columns: minmax(0, 1fr); gap: 4px }
+  .proposal { padding: 12px }
+  .proposal-actions button { flex: 1 }
+  .composer { gap: 8px }
+  .composer button { padding: 10px 12px; gap: 5px }
+  .composer textarea { font-size: 16px }
+}
+@media (max-width: 355px) {
+  .composer textarea { min-height: 96px }
+}

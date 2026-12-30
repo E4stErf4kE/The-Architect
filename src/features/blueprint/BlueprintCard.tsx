@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { critique, generate, tasks, type Blueprint } from '../../lib/llm'
+import { useState, type ReactNode } from 'react'
+import type { Blueprint } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
+import { review } from '../discuss/review'
 import { Flowchart } from './Flowchart'
 
 function FeatureList({ title, items }: { title: string, items: string[] }) {
@@ -12,25 +13,33 @@ function FeatureList({ title, items }: { title: string, items: string[] }) {
 
 export function BlueprintCard({ blueprint, number }: { blueprint: Blueprint, number: number }) {
   const { idea, selected, messages } = useProject()
-  const [expanded, setExpanded] = useState<Blueprint | null>(null)
-  const open = expanded === blueprint
-  const current = selected === blueprint
+  const original = messages.find(entry => entry.role === 'assistant')?.base ?? selected
+  const current = original === blueprint
   const resume = current && messages.length > 0
+  const id = 'blueprint-' + number
 
   function choose() {
     update({ step: 2, error: '', ...(!current && { ...downstream, selected: blueprint }) })
     window.scrollTo(0, 0)
     if (resume) return
-    run('Reviewing blueprint…', async () => {
-      const { reply } = await generate(tasks.discuss, { idea, selected: blueprint }, critique)
-      return { messages: [{ role: 'assistant', content: reply }] }
-    })
+    run('Reviewing blueprint…', () => review(blueprint, [], idea))
   }
 
-  return <article className="blueprint panel" aria-labelledby={'blueprint-' + number}>
+  return <CompactBlueprint blueprint={blueprint} id={id}>
+    <button type="button" className="primary" onClick={choose} aria-describedby={id}>
+      {resume ? 'Continue discussion' : 'Choose'}
+    </button>
+  </CompactBlueprint>
+}
+
+export function CompactBlueprint({ blueprint, id, children }: { blueprint: Blueprint, id: string, children: ReactNode }) {
+  const [expanded, setExpanded] = useState<Blueprint | null>(null)
+  const open = expanded === blueprint
+
+  return <article className="blueprint panel" aria-labelledby={id}>
     <div className="blueprint-summary">
       <div>
-        <h3 id={'blueprint-' + number}>{blueprint.name}</h3>
+        <h3 id={id}>{blueprint.name}</h3>
         <p className={open ? undefined : 'line-clamp-2'}>{blueprint.description}</p>
         <p className="angle"><strong>Angle</strong> {blueprint.angle}</p>
       </div>
@@ -52,16 +61,14 @@ export function BlueprintCard({ blueprint, number }: { blueprint: Blueprint, num
           {blueprint.techStack.slice(0, 3).map(({ name }, i) => <li key={i}>{name}</li>)}
         </ul>
         <div className="blueprint-actions">
-          <button type="button" className="details-toggle" aria-expanded={open} aria-describedby={'blueprint-' + number}
+          <button type="button" className="details-toggle" aria-expanded={open} aria-describedby={id}
             onClick={() => setExpanded(open ? null : blueprint)}>
             {open ? 'Show less' : 'Show more'}
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="m3 6 5 5 5-5"/>
             </svg>
           </button>
-          <button type="button" className="primary" onClick={choose} aria-describedby={'blueprint-' + number}>
-            {resume ? 'Continue discussion' : 'Choose'}
-          </button>
+          {children}
         </div>
       </div>
     </div>

@@ -1,33 +1,124 @@
-﻿import { useState } from 'react'
-import { critique, generate, plan, tasks } from '../../lib/llm'
+import { memo, useEffect, useRef, useState } from 'react'
+import Markdown from 'react-markdown'
+import { generate, plan, tasks } from '../../lib/llm'
 import { run, useProject } from '../../store'
+import { CompactBlueprint } from '../blueprint/BlueprintCard'
+import { Changes } from './Changes'
+import { decide, review, type Review } from './review'
+import './discuss.css'
+
+const verdicts = { agree: 'Agree', caution: 'Caution', alternative: 'Alternative' }
+const decisions = { applied: 'Applied', rejected: 'Rejected', undone: 'Undone' }
+const writing = 'Writing prompts…'
+
+export const ReviewMessage = memo(function ReviewMessage({ entry, current }: { entry: Review, current: boolean }) {
+  const { reply, verdict, impact, base, proposal, decision } = entry
+  const changes = proposal && <Changes before={base} after={proposal}/>
+  return <div className="review-message">
+    <div className="review-heading">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2 18 12 2l10 16-10 5zM12 2v21M2 18l10-5 10 5"/>
+      </svg>
+      <strong>Design reviewer</strong>
+      <span className={'verdict ' + verdict}>{verdicts[verdict]}</span>
+    </div>
+    <div className="review-text">
+      <Markdown skipHtml disallowedElements={['img']}>{reply}</Markdown>
+    </div>
+    <p className="impact"><strong>Impact</strong> {impact}</p>
+    {proposal && (decision || !current
+      ? <details className="past-proposal">
+          <summary>{decision ? decisions[decision] : 'Outdated'} · View changes</summary>
+          {changes}
+        </details>
+      : <div className="proposal">
+          <h2>Proposed changes</h2>
+          {changes}
+          <div className="proposal-actions">
+            <button type="button" className="primary" onClick={() => decide(entry, 'applied')}>Apply</button>
+            <button type="button" className="secondary" onClick={() => decide(entry, 'rejected')}>Reject</button>
+          </div>
+        </div>)}
+  </div>
+})
 
 export function Discuss() {
-  const { idea, selected, messages, busy } = useProject()
+  const { idea, selected, messages, busy, error } = useProject()
   const [draft, setDraft] = useState('')
+  const [pending, setPending] = useState('')
+  const input = useRef<HTMLTextAreaElement>(null)
+  const log = useRef<HTMLDivElement>(null)
+  const applied = messages.findLast(entry => entry.role === 'assistant' && entry.decision === 'applied')
+
+  useEffect(() => {
+    if (pending || messages.length > 1) log.current?.lastElementChild?.scrollIntoView({ block: 'nearest' })
+  }, [pending, messages.length])
+
   if (!selected) return null
-  const context = { idea, selected, messages }
-  return <section>
-    <p className="eyebrow">Step 03 / 04</p>
-    <h1>{selected.name}</h1>
-    <p>{selected.description}</p>
-    {!messages.length && busy && <article role="status">{busy}</article>}
-    {messages.map(({ role, content }, i) => <article key={i} className={role}>
-      <strong>{role === 'user' ? 'You' : 'Design review'}</strong>
-      <div className="whitespace-pre-wrap">{content}</div>
-    </article>)}
-    <label htmlFor="feedback">Your feedback</label>
-    <textarea id="feedback" rows={3} maxLength={8000} value={draft} onChange={e => setDraft(e.target.value)} placeholder="Challenge a recommendation or clarify a requirement…"/>
-    <div className="flex flex-wrap gap-4">
-      <button className="secondary" disabled={!draft.trim()} onClick={() => run('Reviewing…', async () => {
-        const history = [...messages, { role: 'user' as const, content: draft }]
-        const { reply } = await generate(tasks.discuss, { ...context, messages: history }, critique)
-        setDraft('')
-        return { messages: [...history, { role: 'assistant', content: reply }], prompts: [] }
-      })}>Send feedback</button>
-      <button className="primary" disabled={!!draft.trim()} onClick={() => run('Writing prompts…', async () => ({
-        ...await generate(tasks.plan, context, plan), step: 3,
-      }))}>{busy || 'Generate prompts'}</button>
+
+  async function send() {
+    const content = draft.trim()
+    if (!content || !selected || busy) return
+    setPending(content)
+    await run('Reviewing…', async () => {
+      const result = await review(selected, [...messages, { role: 'user', content }], idea)
+      setDraft('')
+      return result
+    })
+    setPending('')
+    input.current?.focus({ preventScroll: true })
+  }
+
+  return <>
+    <div className="discussion-heading">
+      <div>
+        <p className="eyebrow">Step 03 / 04</p>
+        <h1>Discuss your blueprint</h1>
+      </div>
+      <button className="primary" disabled={!!busy || !!draft.trim()} onClick={() => run(writing, async () => ({
+        ...await generate(tasks.plan, { idea, selected }, plan), step: 3,
+      }))}>{busy === writing ? busy : 'Generate prompts'}</button>
     </div>
-  </section>
+    <CompactBlueprint blueprint={selected} id="current-blueprint">
+      <button className="undo" type="button" disabled={!!busy || !applied} title="Undo the last applied change"
+        onClick={() => applied?.role === 'assistant' && decide(applied, 'undone')}>
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7"
+          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m7 3-5 5 5 5M2 8h10a5 5 0 0 1 0 10H9"/>
+        </svg>
+        Undo
+      </button>
+    </CompactBlueprint>
+    <fieldset className="panel discussion" disabled={!!busy}>
+      <div role="log" aria-label="Blueprint discussion" ref={log}>
+        {messages.map((entry, i) => entry.role === 'user'
+          ? <div className="user" key={i}><strong>You</strong>{entry.content}</div>
+          : <ReviewMessage key={i} entry={entry} current={entry.base === selected}/>)}
+        {pending && <div className="user"><strong>You</strong>{pending}</div>}
+        {busy && busy !== writing && <p role="status">{busy}</p>}
+      </div>
+      {error && <div role="alert">{error}</div>}
+      {!messages.length && !busy && <button type="button" className="secondary retry"
+        onClick={() => run('Reviewing blueprint…', () => review(selected, [], idea))}>Retry review</button>}
+      <form className="composer" onSubmit={event => { event.preventDefault(); send() }}>
+        <label htmlFor="feedback" className="sr-only">Your feedback</label>
+        <textarea ref={input} id="feedback" rows={2} maxLength={8000} value={pending ? '' : draft}
+          placeholder="Suggest a change or ask a question…"
+          onChange={event => setDraft(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              send()
+            }
+          }}/>
+        <button type="submit" className="primary" disabled={!draft.trim()}>
+          Send
+          <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m3 8 6-6 6 6M9 2v14"/>
+          </svg>
+        </button>
+      </form>
+    </fieldset>
+  </>
 }
