@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { useProject } from '../../store'
-import { chat, chatJSON, defaultUrl, generate, models, plan, tasks } from './index'
-import { LOCAL_SCOPE } from './scope'
+import { chat, chatJSON, defaultUrl, models } from './index'
 
 const connection = { url: defaultUrl, key: 'fixture', model: 'demo' }
 const messages = [{ role: 'user', content: 'Review this idea.' }] as const
@@ -16,17 +15,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.useRealTimers()
-})
-
-it('ends implementation requests with local scope', async () => {
-  const fetch = vi.fn()
-    .mockResolvedValueOnce(completion('{"prompts":[{"title":"Setup","prompt":"Create AGENTS.md"}]}'))
-  vi.stubGlobal('fetch', fetch)
-  await generate(tasks.plan, {}, plan)
-  for (const [, request] of fetch.mock.calls) {
-    expect(JSON.parse(request.body).messages[0].content.endsWith(LOCAL_SCOPE)).toBe(true)
-  }
-  expect(tasks.plan).toContain('AGENTS.md')
 })
 
 it('posts only model, messages and stream, with the key in x-api-key', async () => {
@@ -181,22 +169,17 @@ it('does not request a URL containing the key', async () => {
 })
 
 it('rejects credentials echoed in model IDs or exportable prompts', async () => {
-  const content = JSON.stringify({ prompts: [{ title: 'Build', prompt: connection.key }] })
+  const content = 'Build with ' + connection.key
   vi.stubGlobal('fetch', vi.fn()
     .mockResolvedValueOnce(Response.json({ data: [{ id: connection.key }] }))
     .mockResolvedValueOnce(Response.json({ choices: [{ message: { content } }] })))
   await expect(models(connection)).rejects.toThrow(/invalid model ID/)
-  await expect(generate(tasks.plan, {}, plan)).rejects.toThrow(/invalid response/)
+  await expect(chat(messages)).rejects.toThrow(/invalid response/)
 })
 
 it('rejects malformed model content without echoing it', async () => {
   const fetch = vi.fn(async () => completion('<script>'))
   vi.stubGlobal('fetch', fetch)
-  await expect(generate(tasks.plan, {}, plan)).rejects.toThrow(/^The model returned an invalid response/)
+  await expect(chatJSON(messages, reply)).rejects.toThrow(/^The model returned an invalid response/)
   expect(fetch).toHaveBeenCalledTimes(2)
-})
-
-it('preserves prompt order', () => {
-  const prompts = ['Setup', 'Build'].map(title => ({ title, prompt: 'Do it' }))
-  expect(plan.parse({ prompts }).prompts).toEqual(prompts)
 })

@@ -1,23 +1,109 @@
-﻿import { useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { useProject } from '../../store'
+import { agentsMarkdown, download, promptsMarkdown } from './downloads'
+import type { PromptStep } from './format'
+import { generatePrompts, toggleCheck } from './generate'
+import './prompts.css'
+
+function DownloadIcon() {
+  return <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4"/>
+  </svg>
+}
+
+function Copy({ prompt }: { prompt: string }) {
+  const [status, setStatus] = useState('Copy')
+  useEffect(() => {
+    if (status === 'Copy') return
+    const timer = setTimeout(() => setStatus('Copy'), 2500)
+    return () => clearTimeout(timer)
+  }, [status])
+
+  return <button type="button" className="secondary" aria-live="polite" onClick={async () => {
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setStatus('Copied')
+    } catch {
+      setStatus('Copy failed. Select the text to copy.')
+    }
+  }}>
+    <svg width="15" height="16" viewBox="0 0 18 19" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <rect x="6" y="6" width="10" height="11" rx="2"/><path d="M3.5 13H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v.5"/>
+    </svg>
+    {status}
+  </button>
+}
+
+export function PromptCard({ step, index }: { step: PromptStep, index: number }) {
+  const { result, error, title, goal } = step
+  const generation = useProject(state => state.generation)
+  const writing = generation?.index === index
+  const id = 'prompt-' + (index + 1)
+  return <article className="panel prompt" aria-labelledby={id}>
+    <div className="prompt-row">
+      <h2 id={id}><span>{String(index + 1).padStart(2, '0')}</span>{title}</h2>
+      <div className="prompt-actions">
+        {writing && <small>Writing…</small>}
+        {!writing && (result || error) && <button type="button" className="regenerate" disabled={!!generation}
+          onClick={() => generatePrompts(index)}>Regenerate</button>}
+        {result && <Copy key={result.prompt} prompt={result.prompt}/>}
+      </div>
+    </div>
+    {!result && <p>{goal}</p>}
+    {error && !writing && <div role="alert">{error}{result && ' Your previous prompt is still available.'}</div>}
+    {result && <>
+      <pre>{result.prompt}</pre>
+      <fieldset className="checks">
+        <legend>How to check <small>{result.checks.filter(check => check.done).length} / {result.checks.length}</small></legend>
+        {result.checks.map(({ text, done }, i) => <label key={i}>
+          <input type="checkbox" checked={done} disabled={writing} onChange={() => toggleCheck(index, i)}/>
+          <span>{text}</span>
+        </label>)}
+      </fieldset>
+    </>}
+  </article>
+}
 
 export function Prompts() {
-  const { prompts, selected } = useProject()
-  const [copied, setCopied] = useState<number>()
-  return <section>
-    <p className="eyebrow">Step 04 / 04</p>
-    <h1>Implementation prompts</h1>
-    <p>{selected?.name} · Review each prompt before sending it to your coding agent in order.</p>
-    {prompts.map(({ title, prompt }, i) => <article key={i}>
-      <div className="flex justify-between gap-4">
-        <strong>{i + 1}. {title}</strong>
-        <button className="text-orange-700 dark:text-orange-300 font-semibold" onClick={async () => {
-          try { await navigator.clipboard.writeText(prompt); setCopied(i) }
-          catch { setCopied(-1) }
-        }}>{copied === i ? 'Copied' : 'Copy'}</button>
+  const { prompts, selected, generation, busy, error } = useProject()
+  const ready = prompts.filter(step => step.result).length
+  const complete = !!ready && ready === prompts.length
+  const checks = prompts.flatMap(step => step.result?.checks ?? [])
+  const firstError = prompts.findIndex(step => step.error)
+
+  return <>
+    <div className="prompt-row">
+      <div>
+        <p className="eyebrow">Step 04 / 04</p>
+        <h1>Implementation prompts</h1>
+        <p>{selected?.name}</p>
       </div>
-      <div className="whitespace-pre-wrap select-text">{prompt}</div>
-    </article>)}
-    {copied === -1 && <p role="alert">Select the prompt text and copy it manually.</p>}
-  </section>
+      <div className="prompt-actions downloads">
+        <button type="button" disabled={!complete || !!generation} onClick={() => download('PROMPTS.md', promptsMarkdown(prompts))}>
+          <DownloadIcon/><span className="sr-only">Download </span>PROMPTS.md
+        </button>
+        <button type="button" onClick={() => download('AGENTS.md', agentsMarkdown)}>
+          <DownloadIcon/><span className="sr-only">Download </span>AGENTS.md
+        </button>
+      </div>
+    </div>
+    <div className="prompt-progress">
+      <div className="prompt-row">
+        <div role="status">
+          <strong>{generation ? busy : complete ? 'All prompts ready' : error ? 'Planning failed' : 'Generation paused'}</strong>
+          {prompts.length > 0 && <small>{complete
+            ? `${checks.filter(check => check.done).length} of ${checks.length} checks complete`
+            : `${ready} of ${prompts.length} prompts ready`}</small>}
+          {firstError >= 0 && !generation && <a href={'#prompt-' + (firstError + 1)}>Review step {firstError + 1}</a>}
+        </div>
+        {generation
+          ? <button type="button" className="secondary" onClick={() => generation.controller.abort()}>Cancel</button>
+          : !complete && <button type="button" className="primary" onClick={() => generatePrompts()}>Resume</button>}
+      </div>
+      {error && <div role="alert">{error}</div>}
+      {!!prompts.length && <progress aria-label="Prompts ready" value={ready} max={prompts.length}/>}
+    </div>
+    {prompts.map((step, i) => <PromptCard key={i} step={step} index={i}/>)}
+  </>
 }

@@ -9,7 +9,7 @@ import './style.css'
 
 const steps = ['Settings', 'Idea', 'Discuss', 'Prompts']
 const Discuss = lazy(() => import('./features/discuss/Discuss').then(module => ({ default: module.Discuss })))
-const layouts = ['panel', 'idea-page', 'discuss-page', 'panel narrow']
+const layouts = ['panel', 'idea-page', 'discuss-page', 'prompts-page']
 
 function App() {
   const { theme, toggleTheme } = useTheme()
@@ -56,9 +56,9 @@ function App() {
           <span>{i < step ? '✓' : i + 1}</span>{name}
         </button>)}
       </nav>
-      <fieldset disabled={!!busy && step !== 2} className={layouts[step]}>
+      <fieldset disabled={!!busy && step < 2} className={layouts[step]}>
         <Suspense fallback={<p role="status">Loading…</p>}><Screen/></Suspense>
-        {error && step !== 1 && step !== 2 && <div role="alert">{error}</div>}
+        {error && step === 0 && <div role="alert">{error}</div>}
       </fieldset>
     </main>
   </ThemeContext>

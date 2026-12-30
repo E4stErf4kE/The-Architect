@@ -79,7 +79,7 @@ it('sends the approved version and at most ten recent messages, even when repair
 })
 
 it('rejects without touching the blueprint or plan and never applies a rejected proposal', () => {
-  const prompts = [{ title: 'Build', prompt: 'Build the POS' }]
+  const prompts = [{ title: 'Build', goal: 'Build the POS' }]
   update({ selected: pos, messages: [alternative], prompts })
   decide(alternative, 'rejected')
   const rejected = useProject.getState().messages[0]
@@ -91,7 +91,7 @@ it('rejects without touching the blueprint or plan and never applies a rejected 
 
 it('applies only to the reviewed version, invalidates old prompts and undoes changes in reverse order', () => {
   const competing = { ...alternative, proposal: { ...pos, name: 'Other' } }
-  update({ selected: pos, messages: [alternative, competing], prompts: [{ title: 'Old', prompt: 'Old' }] })
+  update({ selected: pos, messages: [alternative, competing], prompts: [{ title: 'Old', goal: 'Old' }] })
   decide(alternative, 'applied')
   decide(competing, 'applied')
   expect(useProject.getState().selected).toBe(audit)

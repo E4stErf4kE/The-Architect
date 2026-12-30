@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
-import { generate, plan, tasks } from '../../lib/llm'
+import { generatePrompts } from '../prompts/generate'
 import { run, useProject } from '../../store'
 import { CompactBlueprint } from '../blueprint/BlueprintCard'
 import { Changes } from './Changes'
@@ -9,7 +9,6 @@ import './discuss.css'
 
 const verdicts = { agree: 'Agree', caution: 'Caution', alternative: 'Alternative' }
 const decisions = { applied: 'Applied', rejected: 'Rejected', undone: 'Undone' }
-const writing = 'Writing prompts…'
 
 export const ReviewMessage = memo(function ReviewMessage({ entry, current }: { entry: Review, current: boolean }) {
   const { reply, verdict, impact, base, proposal, decision } = entry
@@ -75,9 +74,10 @@ export function Discuss() {
         <p className="eyebrow">Step 03 / 04</p>
         <h1>Discuss your blueprint</h1>
       </div>
-      <button className="primary" disabled={!!busy || !!draft.trim()} onClick={() => run(writing, async () => ({
-        ...await generate(tasks.plan, { idea, selected }, plan), step: 3,
-      }))}>{busy === writing ? busy : 'Generate prompts'}</button>
+      <button className="primary" disabled={!!busy || !!draft.trim()} onClick={() => {
+        window.scrollTo(0, 0)
+        generatePrompts()
+      }}>Finalize</button>
     </div>
     <CompactBlueprint blueprint={selected} id="current-blueprint">
       <button className="undo" type="button" disabled={!!busy || !applied} title="Undo the last applied change"
@@ -95,7 +95,7 @@ export function Discuss() {
           ? <div className="user" key={i}><strong>You</strong>{entry.content}</div>
           : <ReviewMessage key={i} entry={entry} current={entry.base === selected}/>)}
         {pending && <div className="user"><strong>You</strong>{pending}</div>}
-        {busy && busy !== writing && <p role="status">{busy}</p>}
+        {busy && <p role="status">{busy}</p>}
       </div>
       {error && <div role="alert">{error}</div>}
       {!messages.length && !busy && <button type="button" className="secondary retry"

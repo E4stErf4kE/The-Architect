@@ -2,6 +2,7 @@
 import { defaultUrl, RouterError } from './lib/llm/router'
 import type { Blueprint, BlueprintCount } from './lib/llm'
 import type { DiscussionMessage } from './features/discuss/review'
+import type { PromptStep } from './features/prompts/format'
 
 type State = {
   step: number
@@ -15,7 +16,8 @@ type State = {
   options: Blueprint[]
   selected?: Blueprint
   messages: DiscussionMessage[]
-  prompts: { title: string, prompt: string }[]
+  prompts: PromptStep[]
+  generation?: { controller: AbortController, index?: number }
   busy: string
   error: string
 }
