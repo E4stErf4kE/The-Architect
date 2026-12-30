@@ -104,7 +104,11 @@ export async function complete(connection: ChatConnection, messages: readonly Me
   if (containsKey(model.data, connection.key) || messages.some(m => containsKey(m.content, connection.key))) {
     throw new RouterError('Enter the API key only in the API key field.')
   }
-  const body = JSON.stringify({ model: model.data, messages, stream: false })
+  const body = JSON.stringify({
+    model: model.data,
+    messages: messages.map(({ role, content }) => ({ role, content })),
+    stream: false,
+  })
   const result = completion.safeParse(await request(connection, signal, body))
   const choice = result.data?.choices[0]
   if (choice?.finish_reason === 'length') {

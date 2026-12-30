@@ -20,7 +20,8 @@ afterEach(() => {
 it('posts only model, messages and stream, with the key in x-api-key', async () => {
   const fetch = vi.fn().mockResolvedValue(completion('OK'))
   vi.stubGlobal('fetch', fetch)
-  expect(await chat(messages)).toBe('OK')
+  const restored = { ...messages[0], key: connection.key, internalId: 'draft' }
+  expect(await chat([restored])).toBe('OK')
   expect(fetch).toHaveBeenCalledWith(defaultUrl + '/chat/completions', expect.objectContaining({
     method: 'POST', redirect: 'error', credentials: 'omit',
     headers: { 'x-api-key': connection.key, Accept: 'application/json', 'Content-Type': 'application/json' },
