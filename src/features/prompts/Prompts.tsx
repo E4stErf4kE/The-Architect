@@ -11,7 +11,7 @@ export function Prompts() {
     {prompts.map(({ title, prompt }, i) => <article key={i}>
       <div className="flex justify-between gap-4">
         <strong>{i + 1}. {title}</strong>
-        <button className="text-orange-700 font-semibold" onClick={async () => {
+        <button className="text-orange-700 dark:text-orange-300 font-semibold" onClick={async () => {
           try { await navigator.clipboard.writeText(prompt); setCopied(i) }
           catch { setCopied(-1) }
         }}>{copied === i ? 'Copied' : 'Copy'}</button>

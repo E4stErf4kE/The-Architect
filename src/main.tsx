@@ -4,15 +4,17 @@ import { Idea } from './features/blueprint/Idea'
 import { Discuss } from './features/discuss/Discuss'
 import { Prompts } from './features/prompts/Prompts'
 import { lock, update, useProject } from './store'
+import { ThemeContext, useTheme } from './theme'
 import './style.css'
 
 const steps = ['Settings', 'Idea', 'Discuss', 'Prompts']
 
 function App() {
+  const { theme, toggleTheme } = useTheme()
   const { step, key, selected, prompts, busy, error } = useProject()
   const Screen = [Settings, Idea, Discuss, Prompts][step]
   const available = [true, key, key && selected, key && prompts.length]
-  return <>
+  return <ThemeContext value={theme}>
     <header>
       <div className="flex items-center gap-3">
         <svg width="36" height="38" viewBox="0 0 36 38" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round">
@@ -30,7 +32,19 @@ function App() {
               <rect x="2" y="8" width="12" height="9" rx="2"/><path d="M4.5 8V5a3.5 3.5 0 017 0V8M8 11v3"/>
             </svg>Lock
           </button>
-        </> : 'Local workspace'}
+        </> : <span className="workspace-label">Local workspace</span>}
+        <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label="Dark mode"
+          aria-pressed={theme === 'dark'} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+          <svg className="dark:hidden" width="19" height="19" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 13A9 9 0 0111 3a9 9 0 1010 10Z"/>
+          </svg>
+          <svg className="hidden dark:block" width="19" height="19" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+          </svg>
+        </button>
       </small>
     </header>
     <main>
@@ -45,7 +59,7 @@ function App() {
         {error && step !== 1 && <div role="alert">{error}</div>}
       </fieldset>
     </main>
-  </>
+  </ThemeContext>
 }
 
 createRoot(document.getElementById('root')!).render(<App/>)

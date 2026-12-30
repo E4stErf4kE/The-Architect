@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { ThemeContext } from '../../theme'
 import type { flowchartImage } from './renderFlowchart'
 
 export function Flowchart({ source, name }: { source: string, name: string }) {
+  const theme = useContext(ThemeContext)
   const [image, setImage] = useState<Awaited<ReturnType<typeof flowchartImage>>>()
   const dialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     let active = true
-    import('./renderFlowchart').then(({ flowchartImage }) => flowchartImage(source))
+    import('./renderFlowchart').then(({ flowchartImage }) => active ? flowchartImage(source, theme) : null)
       .catch(() => null)
       .then(result => { if (active) setImage(result) })
     return () => { active = false }
-  }, [source])
+  }, [source, theme])
 
   const alt = 'Flowchart for ' + name
   return <figure className="diagram">

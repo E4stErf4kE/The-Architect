@@ -119,6 +119,13 @@ it('starts with a compact summary and mounts the flowchart and complete details 
   }
 })
 
+it('renders independent light and dark Mermaid images for the same open chart', async () => {
+  const [light, dark] = await Promise.all([flowchartImage(pos.flowchart, 'light'), flowchartImage(pos.flowchart, 'dark')])
+  expect(decodeURIComponent(light!.src)).toContain('#ffffff')
+  expect(decodeURIComponent(dark!.src)).toContain('#263f5b')
+  expect(await flowchartImage(pos.flowchart, 'light')).toEqual(light)
+})
+
 it('falls back for unsupported diagrams, embedded directives and more than 12 nodes', async () => {
   const nodes = Array.from({ length: 13 }, (_, i) => 'N' + i).join(' --> ')
   expect(await flowchartImage('sequenceDiagram\n A->>B: Hello')).toBeNull()
