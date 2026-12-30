@@ -46,7 +46,11 @@ Open the **Local** URL printed by Vite, usually [http://localhost:4173](http://l
 3. **Discuss** — Read the initial review. Try asking “What happens if two cashiers sell the last item at the same time?” Click **Send**. If the reviewer proposes changes, choose **Apply** or **Reject**. Click **Finalize** when you’re satisfied.
 4. **Prompts** — Wait for **All prompts ready**. Review the steps, from project setup through local run instructions. There should be no deployment step. Download **AGENTS.md** for the new project’s root and **PROMPTS.md** for the full plan. Use **Copy** to give your agent just the first prompt. After it finishes, run the checks under **How to check** and tick them off before continuing.
 
-If **Load models** works but **Test connection** fails, check the 9router key and the provider connection. Listing models can succeed even when chat requests fail. Use **Cancel** to pause generation. **Resume** skips finished prompts. **Regenerate** retries a single step and resets its checks when the replacement succeeds.
+### If a step stalls
+
+- If **Load models** works but **Test connection** fails, check the 9router key and the provider connection. Listing models can succeed even when chat requests fail.
+- If you see **Generation paused**, click **Resume**. The app skips completed prompts and retries missing ones. You can also pause with **Cancel** and resume later.
+- If the app flags a reply for hosting or deployment, wait for generation to pause. Use **Regenerate** to retry just that step. **PROMPTS.md** becomes available once every step passes validation. Replacing a finished prompt resets its checks.
 
 ## Screenshots
 
