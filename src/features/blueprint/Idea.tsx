@@ -29,7 +29,10 @@ export function Idea() {
   }, [])
 
   useEffect(() => {
-    if (options.length) results.current?.focus()
+    if (options.length) {
+      results.current?.focus({ preventScroll: true })
+      results.current?.scrollIntoView({ block: 'start' })
+    }
   }, [options])
 
   return <>

@@ -39,21 +39,32 @@
 .idea-model button { margin-left: 10px; color: #b5400d; font-weight: 600 }
 .idea-model button:hover { text-decoration: underline }
 .idea-page h2 { outline: none; scroll-margin-top: 20px }
-.blueprint { display: block; padding: clamp(22px, 3.2vw, 40px); font-size: 15px }
-.blueprint-meta, .difficulty, .estimate, .blueprint-footer, .blueprint-footer ul {
+.blueprint { display: block; margin-top: 14px; padding: 20px 24px; font-size: 15px }
+.blueprint-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(310px, 34%); gap: 24px }
+.blueprint-comparison { display: grid; align-content: center; gap: 12px; padding-left: 22px; border-left: 1px solid var(--line) }
+.blueprint-meta, .difficulty, .estimate, .blueprint-actions, .details-toggle, .tags {
   display: flex; align-items: center; gap: 8px;
 }
-.blueprint-meta { flex-wrap: wrap; gap: 10px 22px; color: var(--muted); font-size: 14px }
-.blueprint-meta .eyebrow { margin-right: auto }
+.blueprint-meta, .blueprint-actions { flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; font-size: 14px }
+.blueprint-meta { color: var(--muted) }
+.details-toggle { color: #b5400d; font-weight: 600; min-height: 40px }
+.details-toggle:hover { text-decoration: underline }
+.details-toggle[aria-expanded=true] svg { transform: rotate(180deg) }
+.blueprint-actions .primary { margin: 0; padding: 9px 18px }
+.tags { flex-wrap: wrap; gap: 6px }
+.tags li { padding: 3px 9px; background: #e9f1f9; color: #355477; font-size: 13px; border-radius: 6px }
 .estimate svg { flex: none }
 .difficulty > span { display: flex; gap: 3px; align-items: end }
 .difficulty > span span { width: 5px; height: 14px; background: #e2e8ef; border-radius: 2px }
 .difficulty .filled { background: #e95b20 }
-.blueprint h3 { font-size: clamp(23px, 2.6vw, 31px); font-weight: 650; line-height: 1.2; letter-spacing: -.03em; margin: 18px 0 8px }
+.blueprint h3 { font-size: 22px; font-weight: 650; line-height: 1.25; letter-spacing: -.025em; margin-bottom: 6px }
 .blueprint p { max-width: none }
-.blueprint .angle { border-left: 3px solid #ed8045; padding-left: 14px; margin-top: 16px; color: #283c54 }
+.blueprint .angle { border-left: 3px solid #ed8045; padding-left: 10px; margin-top: 10px; color: #283c54; font-size: 14px }
 .angle strong { margin-right: 6px }
-.blueprint-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 30px; margin-block: 25px }
+.blueprint-body {
+  display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px;
+  margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line);
+}
 .blueprint-details { display: grid; gap: 20px; align-content: start; color: var(--muted) }
 .blueprint h4, .diagram figcaption { margin-bottom: 8px; font-size: 16px; font-weight: 650; color: #172638 }
 .features { display: grid; grid-template-columns: 1fr 1fr; gap: 18px }
@@ -79,16 +90,12 @@
 .diagram dialog::backdrop { background: #17263899 }
 .diagram dialog img { max-width: none; margin: auto }
 .diagram pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; margin-top: 8px }
-.blueprint-footer { gap: 20px; justify-content: space-between; padding-top: 20px; border-top: 1px solid var(--line) }
-.blueprint-footer ul { flex-wrap: wrap }
-.blueprint-footer li { padding: 4px 10px; background: #e9f1f9; color: #355477; font-size: 13px; border-radius: 6px }
-.blueprint-footer button { margin: 0; flex: none }
 @media (max-width: 760px) {
   .idea-editor { display: block }
   .idea-editor form { padding: 30px 22px }
-  .blueprint-body { grid-template-columns: minmax(0, 1fr) }
-  .blueprint-footer { flex-direction: column; align-items: stretch }
-  .blueprint-meta .eyebrow { width: 100% }
+  .blueprint { padding: 18px }
+  .blueprint-summary, .blueprint-body { grid-template-columns: minmax(0, 1fr); gap: 16px }
+  .blueprint-comparison { border: 0; padding: 0; gap: 10px }
 }
 @media (max-width: 510px), (min-width: 761px) and (max-width: 860px) {
   .experience > div { grid-template-columns: repeat(2, 1fr) }

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { chatJSON, defaultUrl, proposals, type Blueprint } from '../../lib/llm'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
-import { BlueprintCard } from './BlueprintCard'
+import { BlueprintCard, BlueprintDetails } from './BlueprintCard'
 import { blueprintMessages, blueprintPrompt } from './prompt'
 import { flowchartImage } from './renderFlowchart'
 
@@ -82,11 +82,21 @@ it('keeps complete cards when one flowchart is broken, without requesting JSON r
   const [valid, invalid] = await Promise.all(result.blueprints.map(card => flowchartImage(card.flowchart)))
   expect(valid?.src).toMatch(/^data:image\/svg\+xml/)
   expect(invalid).toBeNull()
-  const card = renderToStaticMarkup(<BlueprintCard blueprint={broken} number={2}/>)
+})
+
+it('starts with a compact summary and mounts the flowchart and complete details only on expansion', () => {
+  const techStack = ['Dexie', 'React', 'Vite', 'Vitest'].map(name => ({ name, reason: 'Reason for ' + name }))
+  const blueprint = { ...pos, name: 'Inventory <script>', techStack }
+  const card = renderToStaticMarkup(<BlueprintCard blueprint={blueprint} number={2}/>)
   for (const text of ['Inventory &lt;script&gt;', pos.angle, pos.description, pos.estimate, 'Difficulty 2/5',
-    pos.techStack[0].name, pos.techStack[0].reason, ...pos.mvpFeatures, ...pos.optionalFeatures,
-    ...pos.skillsShown, pos.dataModel[0].entity, ...pos.dataModel[0].fields]) {
+    'Dexie', 'React', 'Vite', 'Choose', 'Show more', 'aria-expanded="false"', 'line-clamp-2']) {
     expect(card).toContain(text)
+  }
+  const details = renderToStaticMarkup(<BlueprintDetails blueprint={blueprint}/>)
+  for (const text of ['Vitest', 'Flowchart', ...techStack.map(tool => tool.reason), ...pos.mvpFeatures,
+    ...pos.optionalFeatures, ...pos.skillsShown, pos.dataModel[0].entity, pos.dataModel[0].fields.join(', ')]) {
+    expect(card).not.toContain(text)
+    expect(details).toContain(text)
   }
 })
 
