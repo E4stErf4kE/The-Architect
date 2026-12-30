@@ -1,12 +1,16 @@
 ﻿node_modules/
 dist/
-.env*
-*.local
 .playwright-cli/
 .projectmem/
 *.log
 
-.projectmem/events.jsonl
-.projectmem/watch.pid
-.projectmem/watch.log
-.projectmem/structure.json
+# Local configuration and credentials
+.env*
+*.local
+.npmrc
+.netrc
+credentials.json
+*.key
+*.pem
+*.p12
+*.pfx
