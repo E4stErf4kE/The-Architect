@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useProject } from '../../store'
 import { chat, chatJSON, critique, defaultUrl, generate, models, plan, tasks } from './index'
+import { LOCAL_SCOPE } from './scope'
 
 const connection = { url: defaultUrl, key: 'fixture', model: 'demo' }
 const messages = [{ role: 'user', content: 'Review this idea.' }] as const
@@ -13,6 +14,19 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.useRealTimers()
+})
+
+it('ends review and implementation requests with local scope', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(completion('{"reply":"OK"}'))
+    .mockResolvedValueOnce(completion('{"prompts":[{"title":"Setup","prompt":"Create AGENTS.md"}]}'))
+  vi.stubGlobal('fetch', fetch)
+  await generate(tasks.discuss, {}, critique)
+  await generate(tasks.plan, {}, plan)
+  for (const [, request] of fetch.mock.calls) {
+    expect(JSON.parse(request.body).messages[0].content.endsWith(LOCAL_SCOPE)).toBe(true)
+  }
+  expect(tasks.plan).toContain('AGENTS.md')
 })
 
 it('posts only model, messages and stream, with the key in x-api-key', async () => {

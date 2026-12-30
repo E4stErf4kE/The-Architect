@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { chatJSON, defaultUrl, proposals, type Blueprint } from '../../lib/llm'
+import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { BlueprintCard } from './BlueprintCard'
 import { blueprintMessages, blueprintPrompt } from './prompt'
 import { flowchartImage } from './renderFlowchart'
@@ -40,13 +41,32 @@ it.each([
 })
 
 it('keeps the idea and optional preferences out of the system message', () => {
-  const shape = JSON.parse(blueprintPrompt.slice(blueprintPrompt.indexOf('{')))
+  const shape = JSON.parse(blueprintPrompt.slice(blueprintPrompt.indexOf('{'), blueprintPrompt.lastIndexOf('}') + 1))
   expect(proposals.parse(shape).blueprints[0].flowchart).toContain('A["Start"]')
   expect(blueprintMessages('Aplikasi POS', '', [])[1].content).toBe('{"idea":"Aplikasi POS"}')
   expect(blueprintMessages('Aplikasi POS', 'Beginner', ['SQL'])).toEqual([
     { role: 'system', content: blueprintPrompt },
     { role: 'user', content: '{"idea":"Aplikasi POS","level":"Beginner","targetSkills":["SQL"]}' },
   ])
+})
+
+it('ends the blueprint request with local scope and repairs hosting references before showing results', async () => {
+  const response = (card: Blueprint) =>
+    Response.json({ choices: [{ message: { content: JSON.stringify({ blueprints: [card] }) } }] })
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(response({ ...pos, techStack: [{ name: 'VPS', reason: 'Hosting' }] }))
+    .mockResolvedValueOnce(response(pos))
+  vi.stubGlobal('fetch', fetch)
+  const result = await chatJSON(blueprintMessages('Aplikasi POS', '', []), proposals, {
+    connection: { url: defaultUrl, key: 'fixture', model: 'demo' },
+  })
+  expect(fetch).toHaveBeenCalledTimes(2)
+  for (const [, request] of fetch.mock.calls) {
+    const [system] = JSON.parse(request.body).messages
+    expect(system.role).toBe('system')
+    expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
+  }
+  expect(result.blueprints).toEqual([pos])
 })
 
 it('keeps complete cards when one flowchart is broken, without requesting JSON repair', async () => {
