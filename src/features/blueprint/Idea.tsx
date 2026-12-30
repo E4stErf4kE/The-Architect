@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
-import { drafts } from '../../lib/db'
+import { useEffect, useRef } from 'react'
 import { blueprintCounts, chatJSON, proposalsFor, type BlueprintCount } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
 import { blueprintMessages } from './prompt'
@@ -16,17 +15,8 @@ function edit(changes: { idea: string } | { level: string } | { targetSkills: st
 
 export function Idea() {
   const { idea, level, targetSkills, blueprintCount, model, key, options, busy, error } = useProject()
-  const [warning, warn] = useState(false)
   const results = useRef<HTMLHeadingElement>(null)
   const skills = targetSkills.split(',').map(skill => skill.trim()).filter(Boolean)
-
-  useEffect(() => {
-    let active = true
-    drafts.get('current').then(draft => {
-      if (active && draft && !useProject.getState().idea) update({ idea: draft.idea })
-    }).catch(() => warn(true))
-    return () => { active = false }
-  }, [])
 
   useEffect(() => {
     if (options.length) {
@@ -52,7 +42,7 @@ export function Idea() {
           <p>Describe your idea to compare up to five project blueprints.</p>
           <div className="field-heading">
             <label htmlFor="idea">Project idea</label>
-            <small id="draft-note">{warning ? 'Local draft unavailable' : 'Autosaves in this browser'}</small>
+            <small id="draft-note">Autosaves in this browser</small>
           </div>
           <textarea id="idea" rows={4} required maxLength={12000} value={idea} aria-describedby="draft-note"
             placeholder="A point-of-sale app for a small shop with unreliable internet…"
@@ -63,7 +53,6 @@ export function Idea() {
                 return
               }
               edit({ idea: text })
-              drafts.put({ id: 'current', idea: text }).catch(() => warn(true))
             }}/>
           <fieldset className="experience">
             <legend>Experience level <small>Optional</small></legend>
@@ -79,7 +68,11 @@ export function Idea() {
             <div>
               <label htmlFor="skills">Target skills <small>Optional</small></label>
               <input id="skills" placeholder="e.g. SQL, APIs" maxLength={500}
-                value={targetSkills} onChange={event => edit({ targetSkills: event.target.value })}/>
+                value={targetSkills} onChange={event => {
+                  const text = event.target.value
+                  if (key && text.includes(key)) return update({ error: 'Keep the 9router API key out of your target skills.' })
+                  edit({ targetSkills: text })
+                }}/>
             </div>
             <div>
               <label htmlFor="blueprint-count">Blueprints</label>

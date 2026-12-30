@@ -4,11 +4,7 @@ import type { Blueprint, BlueprintCount } from './lib/llm'
 import type { DiscussionMessage } from './features/discuss/review'
 import type { PromptStep } from './features/prompts/format'
 
-type State = {
-  step: number
-  url: string
-  key: string
-  model: string
+export type Project = {
   idea: string
   level: string
   targetSkills: string
@@ -17,15 +13,24 @@ type State = {
   selected?: Blueprint
   messages: DiscussionMessage[]
   prompts: PromptStep[]
+}
+
+type State = Project & {
+  projectId?: string
+  step: number
+  url: string
+  key: string
+  model: string
   generation?: { controller: AbortController, index?: number }
   busy: string
   error: string
+  storageError: string
 }
 
-export const downstream = { selected: undefined, messages: [], prompts: [] }
+export const downstream = { projectId: undefined, selected: undefined, messages: [], prompts: [] }
+export const blankProject = { idea: '', level: '', targetSkills: '', blueprintCount: 'Auto' as const, options: [], ...downstream }
 export const useProject = create<State>(() => ({
-  step: 0, url: defaultUrl, key: '', model: '', idea: '', level: '', targetSkills: '', blueprintCount: 'Auto', options: [],
-  ...downstream, busy: '', error: '',
+  step: 0, url: defaultUrl, key: '', model: '', ...blankProject, busy: '', error: '', storageError: '',
 }))
 export const update = useProject.setState
 

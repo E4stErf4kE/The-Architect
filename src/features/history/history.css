@@ -1,0 +1,29 @@
+.history {
+  margin: auto; width: min(620px, 94vw); max-height: 82dvh; overflow: auto; overscroll-behavior: contain;
+  padding: 0 clamp(16px, 4vw, 28px) 16px; font-size: 14px; font-weight: 400; color: var(--ink); overflow-wrap: anywhere;
+}
+.history::backdrop { background: #07152380 }
+.history fieldset { min-width: 0 }
+.history-heading, .history li, .history-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px }
+.history-heading { padding: 14px 0 }
+.history > .history-heading { position: sticky; top: 0; background: var(--surface); border-bottom: 1px solid var(--line) }
+.history h2 { margin: 0; letter-spacing: -.04em }
+.history h3 { font-size: 16px; font-weight: 650 }
+.history h3 span { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--link) }
+.history small { display: block }
+.history .secondary { margin: 0; padding: 8px 12px; font-size: 14px; flex: none }
+.history .secondary:enabled:hover { background: var(--control-line) }
+.history li { padding: 16px 0; border-top: 1px solid var(--line); flex-wrap: wrap }
+.history li > div:first-child { flex: 1 1 225px; min-width: 0 }
+.history li p { margin: 4px 0 6px }
+.history [role=status] { padding: 24px 0 }
+@media (max-width: 520px) {
+  header .history-button span { display: none }
+  header .history-button { padding: 8px }
+  header > small { gap: 6px }
+}
+@media (max-width: 365px) {
+  header:has(.history-button) { padding-inline: 10px; font-size: 16px }
+  header > div { gap: 6px; white-space: nowrap }
+  header > small > .lock { padding-inline: 6px }
+}

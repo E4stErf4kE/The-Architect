@@ -3,6 +3,7 @@ import { decryptKey, encryptKey } from '../../lib/crypto/key'
 import { deleteSettings, readSettings, saveSettings, updateSettings, type SavedSettings } from '../../lib/db'
 import { chat, defaultUrl, endpoint, RouterError } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
+import { restoreWorkspace } from '../history/projects'
 import { Drawing } from './Drawing'
 import { ModelPicker } from './ModelPicker'
 
@@ -36,7 +37,7 @@ function LoadSettings() {
     event.preventDefault()
     run('Unlocking…', async () => {
       const key = await decryptKey(saved, passphrase.current!.value)
-      return { key, url: endpoint.parse(saved.url), model: saved.model, step: 1 }
+      return { key, url: endpoint.parse(saved.url), model: saved.model, ...await restoreWorkspace() }
     }, 'Could not unlock the key. Check your passphrase and try again.')
   }}>
     <p className="eyebrow">Step 01 / 04</p>
@@ -121,8 +122,8 @@ function ConnectionForm() {
       } else {
         await saveSettings({ ...settings, ...await encryptKey(key, phrase) })
       }
-      const changed = project.url !== settings.url || project.model !== settings.model
-      return { ...settings, key, step: 1, ...(changed && { options: [], ...downstream }) }
+      if (!project.key) return { ...settings, key, ...await restoreWorkspace() }
+      return { ...settings, step: project.prompts.length ? 3 : project.selected ? 2 : 1 }
     }, 'Could not save settings. Check that this browser allows local storage and try again.')
   }
 

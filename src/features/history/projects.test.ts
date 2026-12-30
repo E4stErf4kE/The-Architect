@@ -1,0 +1,88 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { drafts, projects, saveProject } from '../../lib/db'
+import { blankProject, lock, update, useProject } from '../../store'
+import { decide, type Review } from '../discuss/review'
+import { toggleCheck } from '../prompts/generate'
+import { openProject, restoreWorkspace, watchProjects } from './projects'
+
+vi.mock('../../lib/db', () => ({
+  drafts: { get: vi.fn(), put: vi.fn(async () => undefined) },
+  projects: { get: vi.fn() },
+  saveProject: vi.fn(async () => undefined),
+}))
+
+const base = {
+  name: 'Notes', description: 'Write notes', angle: 'Local', flowchart: '',
+  techStack: [{ name: 'React', reason: 'UI' }], mvpFeatures: ['Save'], optionalFeatures: [],
+  difficulty: 1, estimate: 'One day', skillsShown: ['Forms'], dataModel: [{ entity: 'Note', fields: ['text'] }],
+}
+const selected = { ...base, name: 'Searchable notes' }
+const review: Review = {
+  role: 'assistant', base, proposal: selected, verdict: 'alternative',
+  reply: 'Add search.', impact: 'Find older notes.', decision: 'applied',
+}
+const project = {
+  projectId: 'notes', step: 3, idea: 'A notebook', options: [base], selected, messages: [review],
+  prompts: [
+    { title: 'Setup', goal: 'Start locally', result: {
+      prompt: 'Build the project.', checks: ['Run', 'Read', 'Click'].map(text => ({ text, done: false })),
+    } },
+    { title: 'Search', goal: 'Find a note' },
+  ],
+}
+
+beforeEach(() => {
+  update({ key: 'local-test-credential', model: 'model-id', step: 1 })
+  return watchProjects()
+})
+afterEach(() => {
+  update(useProject.getInitialState(), true)
+  vi.clearAllMocks()
+})
+
+it('restores the plan, ticks and review identities without credentials or a running request', async () => {
+  update({ ...project, busy: 'Writing', generation: { controller: new AbortController(), index: 1 } })
+  toggleCheck(0, 2)
+  const saved = structuredClone(vi.mocked(saveProject).mock.calls[1][0])
+  expect(saved).not.toHaveProperty('generation')
+  for (const field of ['key', 'url', 'model', 'busy', 'error']) expect(saved).not.toHaveProperty(field)
+  expect(JSON.stringify(saved)).not.toContain(useProject.getState().key)
+  vi.mocked(drafts.get).mockResolvedValueOnce({ id: 'current', idea: saved.idea, projectId: saved.id })
+  vi.mocked(projects.get).mockResolvedValueOnce(saved)
+  lock()
+  update(useProject.getInitialState(), true)
+  update({ ...await restoreWorkspace(), key: 'new-test-credential' })
+  const state = useProject.getState()
+  expect(state.prompts[0].result?.checks[2].done).toBe(true)
+  expect(state.prompts[1]).toEqual(project.prompts[1])
+  expect(state.step).toBe(3)
+  expect(state.generation).toBeUndefined()
+  expect(saveProject).toHaveBeenCalledTimes(2)
+  decide(state.messages[0] as Review, 'undone')
+  expect(useProject.getState().selected).toBe(state.options[0])
+  expect(useProject.getState().prompts).toEqual([])
+})
+
+it('opens only project fields and detaches a fresh draft without overwriting the previous project', () => {
+  update(project)
+  const saved = vi.mocked(saveProject).mock.calls[0][0]
+  const extra = { ...saved, key: 'untrusted', model: 'other', busy: 'stale' }
+  update(openProject(extra))
+  expect(useProject.getState()).toMatchObject({ model: 'model-id', key: 'local-test-credential', busy: '' })
+  update({ ...blankProject, step: 1, idea: 'Another idea' })
+  expect(drafts.put).toHaveBeenCalledWith({ id: 'current', idea: 'Another idea' })
+  expect(saveProject).toHaveBeenCalledOnce()
+})
+
+it('restores a pre-history idea draft and reports storage failure separately from unlocking', async () => {
+  vi.mocked(drafts.get).mockResolvedValueOnce({ id: 'current', idea: 'Older draft' })
+  expect(await restoreWorkspace()).toMatchObject({ step: 1, idea: 'Older draft' })
+  vi.mocked(drafts.get).mockRejectedValueOnce(new Error('unavailable'))
+  expect((await restoreWorkspace()).storageError).toContain('Could not restore')
+})
+
+it('does not save a key embedded in user text', () => {
+  update({ ...project, targetSkills: useProject.getState().key })
+  expect(saveProject).not.toHaveBeenCalled()
+  expect(useProject.getState().storageError).toContain('Remove')
+})
