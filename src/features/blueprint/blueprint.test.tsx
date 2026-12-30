@@ -126,6 +126,23 @@ it('renders independent light and dark Mermaid images for the same open chart', 
   expect(await flowchartImage(pos.flowchart, 'light')).toEqual(light)
 })
 
+it('keeps HTML in AI card text and Mermaid labels inert', async () => {
+  const label = '<img src=x onerror=window.executed=1>'
+  const flowchart = 'flowchart TD\n  A["' + label + '"] --> B["Done"]'
+  const { blueprints: [blueprint] } = proposalsFor(1).parse({
+    blueprints: [{ ...pos, description: label, flowchart }],
+  })
+  const card = renderToStaticMarkup(<BlueprintCard blueprint={blueprint} number={1}/>)
+  expect(card).toContain('&lt;img src=x onerror=window.executed=1&gt;')
+  expect(card).not.toContain('<img')
+
+  const image = await flowchartImage(blueprint.flowchart)
+  expect(image?.src).toMatch(/^data:image\/svg\+xml;charset=utf-8,/)
+  const svg = decodeURIComponent(image!.src)
+  expect(svg).toContain('&lt;img')
+  expect(svg).not.toMatch(/<(?:script|img|image|foreignObject|a)\b|<[^>]+\son\w+\s*=/i)
+})
+
 it('falls back for unsupported diagrams, embedded directives and more than 12 nodes', async () => {
   const nodes = Array.from({ length: 13 }, (_, i) => 'N' + i).join(' --> ')
   expect(await flowchartImage('sequenceDiagram\n A->>B: Hello')).toBeNull()

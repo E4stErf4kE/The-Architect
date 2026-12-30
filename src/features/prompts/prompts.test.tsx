@@ -130,6 +130,25 @@ it('accepts real commands and CRLF, renders escaped text and exports checks outs
   expect(agentsMarkdown).toContain('runs locally, stays ready to deploy and must not set up deployment')
 })
 
+it('renders generated HTML and links literally in prompts and checks', async () => {
+  const image = '<img src=x onerror=window.executed=1>'
+  const link = '<a href="javascript:window.executed=1">Open</a>'
+  const prompt = 'Display ' + image + ' and ' + link
+  const lines = [image, link, '<strong>Check this</strong>']
+  update({ prompts: [steps[0]] })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(completion([prompt, '===CHECKS===', ...lines].join('\n'))))
+  await generatePrompts()
+  const [step] = state().prompts
+  expect(step.result?.prompt).toBe(prompt)
+  expect(step.result?.checks.map(check => check.text)).toEqual(lines)
+  const html = renderToStaticMarkup(<PromptCard step={step} index={0}/>)
+  expect(html).toContain('<pre>Display &lt;img')
+  expect(html).toContain('<span>&lt;img src=x onerror=window.executed=1&gt;</span>')
+  expect(html).toContain('<span>&lt;a href=&quot;javascript:window.executed=1&quot;&gt;Open&lt;/a&gt;</span>')
+  expect(html).toContain('<span>&lt;strong&gt;Check this&lt;/strong&gt;</span>')
+  expect(html).not.toMatch(/<img|<a\b|<strong>|<script/i)
+})
+
 it('preserves local addresses, flags and the scope instruction about future readiness', () => {
   const prompt = 'Keep it ready for the user to deploy later. Never include deployment or hosting.'
   const lines = ['127.0.0.1:8080 should show the editor.', '--help should print usage.', '3. Open Notes and see a list.']

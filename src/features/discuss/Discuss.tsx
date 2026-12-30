@@ -22,7 +22,10 @@ export const ReviewMessage = memo(function ReviewMessage({ entry, current }: { e
       <span className={'verdict ' + verdict}>{verdicts[verdict]}</span>
     </div>
     <div className="review-text">
-      <Markdown skipHtml disallowedElements={['img']}>{reply}</Markdown>
+      <Markdown skipHtml disallowedElements={['img']} components={{
+        // Markdown clears unsafe URLs. An empty href would still reload the page.
+        a: ({ href, title, children }) => href ? <a href={href} title={title}>{children}</a> : children,
+      }}>{reply}</Markdown>
     </div>
     <p className="impact"><strong>Impact</strong> {impact}</p>
     {proposal && (decision || !current

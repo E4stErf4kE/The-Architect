@@ -119,6 +119,17 @@ it('renders Markdown, verdict and changes without raw HTML, external images or a
   expect(renderToStaticMarkup(<ReviewMessage entry={{ ...entry, proposal: null }} current/>)).not.toContain('Proposed changes')
 })
 
+it('keeps the label of an unsafe link without making it clickable or loading an image', () => {
+  const reply = [
+    '<img src=x onerror=window.executed=1>',
+    '[Unsafe](javascript:window.executed=1) and [Docs](https://example.org/docs)',
+  ].join('\n\n')
+  const entry = { ...alternative, reply, proposal: null }
+  const html = renderToStaticMarkup(<ReviewMessage entry={entry} current/>)
+  expect(html).toContain('<p>Unsafe and <a href="https://example.org/docs">Docs</a></p>')
+  expect(html).not.toMatch(/<img|onerror|javascript:|window\.executed/i)
+})
+
 it('shows changed reasons, data fields, reordered features and diagram source as text', () => {
   const proposal = {
     ...audit, techStack: [{ name: 'Dexie', reason: 'Atomic sales' }],
