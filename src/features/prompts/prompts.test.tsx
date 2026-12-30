@@ -130,6 +130,13 @@ it('accepts real commands and CRLF, renders escaped text and exports checks outs
   expect(agentsMarkdown).toContain('runs locally, stays ready to deploy and must not set up deployment')
 })
 
+it('preserves local addresses, flags and the scope instruction about future readiness', () => {
+  const prompt = 'Keep it ready for the user to deploy later. Never include deployment or hosting.'
+  const lines = ['127.0.0.1:8080 should show the editor.', '--help should print usage.', '3. Open Notes and see a list.']
+  const result = parseAnswer([prompt, '===CHECKS===', ...lines].join('\n'))
+  expect(result.checks.map(check => check.text)).toEqual([lines[0], lines[1], 'Open Notes and see a list.'])
+})
+
 it.each(['No checks', 'Inline ===CHECKS===\na\nb\nc', answer(''), answer('Two') + '\n===CHECKS===',
   'Task\n===CHECKS===\na\nb', answer('Too many') + '\na\nb\nc\nd\ne',
   ...['# Heading', '**bold**', '_italics_', '`code`', '| a | b |', 'a → b', '✅', '-----',
