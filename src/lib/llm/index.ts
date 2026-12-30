@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '../zod'
 import { useProject } from '../../store'
 import { complete, containsKey, deadline, RouterError, type ChatConnection, type Message } from './router'
 import { hosting } from './scope'

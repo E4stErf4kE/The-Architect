@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { z } from 'zod'
+import { z } from '../zod'
 import { useProject } from '../../store'
 import { chat, chatJSON, defaultUrl, models } from './index'
 

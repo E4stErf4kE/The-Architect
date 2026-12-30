@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '../../lib/zod'
 import { RouterError } from '../../lib/llm'
 import { hosting } from '../../lib/llm/scope'
 

@@ -1,4 +1,4 @@
-﻿import { z } from 'zod'
+﻿import { z } from '../zod'
 
 export const defaultUrl = 'http://localhost:20128/v1'
 export const endpoint = z.string().trim().transform(s => s.replace(/\/+$/, '')).refine(s =>
