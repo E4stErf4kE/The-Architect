@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
-import { chatJSON, defaultUrl, proposals, type Blueprint } from '../../lib/llm'
+import { chatJSON, defaultUrl, proposalsFor, type Blueprint } from '../../lib/llm'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { BlueprintCard, BlueprintDetails } from './BlueprintCard'
-import { blueprintMessages, blueprintPrompt } from './prompt'
+import { blueprintMessages } from './prompt'
 import { flowchartImage } from './renderFlowchart'
 
 const pos: Blueprint = {
@@ -22,12 +22,30 @@ const pos: Blueprint = {
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('bounds blueprint choices and accepts both difficulty endpoints', () => {
-  for (const n of [0, 1, 5, 6]) {
-    expect(proposals.safeParse({ blueprints: Array(n).fill(pos) }).success).toBe(n === 1 || n === 5)
+it('requests three to five blueprints by default and discards extras', () => {
+  expect(blueprintMessages('Aplikasi POS', '', [])[0].content).toContain('3 to 5 blueprints')
+  const proposals = proposalsFor('Auto')
+  for (const n of [0, 1, 2, 3, 4, 5, 6]) {
+    const result = proposals.safeParse({ blueprints: Array(n).fill(pos) })
+    expect(result.success).toBe(n >= 3)
+    if (result.success) expect(result.data.blueprints).toHaveLength(Math.min(n, 5))
   }
+})
+
+it.each([1, 2, 3, 4, 5] as const)('requests and validates exactly %i blueprints', count => {
+  const [system] = blueprintMessages('Aplikasi POS', '', [], count)
+  expect(system.content).toContain('exactly ' + count + ' blueprint')
+  expect(system.content).not.toContain('3 to 5')
+  expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
+  const expected = Array.from({ length: count }, (_, i) => ({ ...pos, name: 'POS ' + i }))
+  const proposals = proposalsFor(count)
+  expect(proposals.parse({ blueprints: [...expected, null, pos] }).blueprints).toEqual(expected)
+  expect(proposals.safeParse({ blueprints: expected.slice(1) }).success).toBe(false)
+})
+
+it('accepts both difficulty endpoints', () => {
   for (const difficulty of [1, 5]) {
-    expect(proposals.safeParse({ blueprints: [{ ...pos, difficulty, optionalFeatures: [] }] }).success).toBe(true)
+    expect(proposalsFor(1).safeParse({ blueprints: [{ ...pos, difficulty, optionalFeatures: [] }] }).success).toBe(true)
   }
 })
 
@@ -37,12 +55,13 @@ it.each([
   { techStack: [{ name: 'Tool' }] }, { mvpFeatures: [] }, { optionalFeatures: [1] },
   { estimate: 3 }, { skillsShown: [''] }, { dataModel: [{ entity: 'Sale', fields: [] }] },
 ])('rejects incomplete or malformed card data %o', invalid => {
-  expect(proposals.safeParse({ blueprints: [{ ...pos, ...invalid }] }).success).toBe(false)
+  expect(proposalsFor(1).safeParse({ blueprints: [{ ...pos, ...invalid }] }).success).toBe(false)
 })
 
 it('keeps the idea and optional preferences out of the system message', () => {
+  const blueprintPrompt = blueprintMessages('Aplikasi POS', '', [])[0].content
   const shape = JSON.parse(blueprintPrompt.slice(blueprintPrompt.indexOf('{'), blueprintPrompt.lastIndexOf('}') + 1))
-  expect(proposals.parse(shape).blueprints[0].flowchart).toContain('A["Start"]')
+  expect(proposalsFor(1).parse(shape).blueprints[0].flowchart).toContain('A["Start"]')
   expect(blueprintMessages('Aplikasi POS', '', [])[1].content).toBe('{"idea":"Aplikasi POS"}')
   expect(blueprintMessages('Aplikasi POS', 'Beginner', ['SQL'])).toEqual([
     { role: 'system', content: blueprintPrompt },
@@ -57,7 +76,7 @@ it('ends the blueprint request with local scope and repairs hosting references b
     .mockResolvedValueOnce(response({ ...pos, techStack: [{ name: 'VPS', reason: 'Hosting' }] }))
     .mockResolvedValueOnce(response(pos))
   vi.stubGlobal('fetch', fetch)
-  const result = await chatJSON(blueprintMessages('Aplikasi POS', '', []), proposals, {
+  const result = await chatJSON(blueprintMessages('Aplikasi POS', '', [], 1), proposalsFor(1), {
     connection: { url: defaultUrl, key: 'fixture', model: 'demo' },
   })
   expect(fetch).toHaveBeenCalledTimes(2)
@@ -74,7 +93,7 @@ it('keeps complete cards when one flowchart is broken, without requesting JSON r
   const content = JSON.stringify({ blueprints: [pos, broken] })
   const fetch = vi.fn(async () => Response.json({ choices: [{ message: { content } }] }))
   vi.stubGlobal('fetch', fetch)
-  const result = await chatJSON(blueprintMessages('Aplikasi POS', '', []), proposals, {
+  const result = await chatJSON(blueprintMessages('Aplikasi POS', '', [], 2), proposalsFor(2), {
     connection: { url: defaultUrl, key: 'fixture', model: 'demo' },
   })
   expect(fetch).toHaveBeenCalledOnce()

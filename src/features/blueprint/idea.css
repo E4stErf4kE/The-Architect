@@ -6,7 +6,9 @@
 .idea-editor label, .experience { margin-top: 20px }
 .idea-editor label small, .experience small { margin-left: 5px }
 .idea-editor .field-heading label { margin: 0 }
-.idea-editor input, .idea-editor textarea { padding: 11px 13px }
+.idea-editor input, .idea-editor textarea, .idea-editor select { padding: 11px 13px }
+.idea-preferences { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end }
+.idea-preferences select { min-width: 126px; cursor: pointer }
 .idea-editor textarea { min-height: 95px }
 .experience { min-width: 0 }
 .experience > div {
@@ -98,6 +100,8 @@
   .blueprint-comparison { border: 0; padding: 0; gap: 10px }
 }
 @media (max-width: 510px), (min-width: 761px) and (max-width: 860px) {
+  .idea-preferences { gap: 8px }
+  .idea-preferences select { min-width: 0; padding-inline: 8px }
   .experience > div { grid-template-columns: repeat(2, 1fr) }
   .features { grid-template-columns: 1fr }
   .idea-editor .field-heading { flex-wrap: wrap; gap: 2px 6px }

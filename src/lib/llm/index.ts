@@ -72,7 +72,19 @@ const blueprint = z.object({
   })).min(1).max(30),
 }).refine(value => !hosting.test(JSON.stringify(value)), 'Remove deployment and hosting references from all fields. Use only local tools.')
 export type Blueprint = z.infer<typeof blueprint>
-export const proposals = z.object({ blueprints: z.array(blueprint).min(1).max(5) })
+export const blueprintCounts = ['Auto', 1, 2, 3, 4, 5] as const
+export type BlueprintCount = typeof blueprintCounts[number]
+
+export function proposalsFor(count: BlueprintCount) {
+  const [min, max] = count === 'Auto' ? [3, 5] : [count, count]
+  return z.object({
+    blueprints: z.preprocess(
+      items => Array.isArray(items) ? items.slice(0, max) : items,
+      z.array(blueprint).min(min).max(max),
+    ),
+  })
+}
+
 export const critique = z.object({ reply: paragraph })
 export const plan = z.object({ prompts: z.array(z.object({ title: line, prompt: paragraph })).min(1).max(30) })
 

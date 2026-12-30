@@ -1,6 +1,6 @@
 ﻿import { create } from 'zustand'
 import { defaultUrl, RouterError } from './lib/llm/router'
-import type { Blueprint } from './lib/llm'
+import type { Blueprint, BlueprintCount } from './lib/llm'
 
 type State = {
   step: number
@@ -10,6 +10,7 @@ type State = {
   idea: string
   level: string
   targetSkills: string
+  blueprintCount: BlueprintCount
   options: Blueprint[]
   selected?: Blueprint
   messages: { role: 'user' | 'assistant', content: string }[]
@@ -20,7 +21,7 @@ type State = {
 
 export const downstream = { selected: undefined, messages: [], prompts: [] }
 export const useProject = create<State>(() => ({
-  step: 0, url: defaultUrl, key: '', model: '', idea: '', level: '', targetSkills: '', options: [],
+  step: 0, url: defaultUrl, key: '', model: '', idea: '', level: '', targetSkills: '', blueprintCount: 'Auto', options: [],
   ...downstream, busy: '', error: '',
 }))
 export const update = useProject.setState

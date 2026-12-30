@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { drafts } from '../../lib/db'
-import { chatJSON, proposals } from '../../lib/llm'
+import { blueprintCounts, chatJSON, proposalsFor, type BlueprintCount } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
 import { blueprintMessages } from './prompt'
 import { BlueprintCard } from './BlueprintCard'
@@ -10,12 +10,12 @@ import './idea.css'
 const levels = ['', 'Beginner', 'Intermediate', 'Advanced']
 const suggestions = ['UI design', 'APIs', 'SQL', 'Testing', 'DevOps']
 
-function edit(changes: { idea: string } | { level: string } | { targetSkills: string }) {
+function edit(changes: { idea: string } | { level: string } | { targetSkills: string } | { blueprintCount: BlueprintCount }) {
   update({ ...changes, options: [], ...downstream, error: '' })
 }
 
 export function Idea() {
-  const { idea, level, targetSkills, model, key, options, busy, error } = useProject()
+  const { idea, level, targetSkills, blueprintCount, model, key, options, busy, error } = useProject()
   const [warning, warn] = useState(false)
   const results = useRef<HTMLHeadingElement>(null)
   const skills = targetSkills.split(',').map(skill => skill.trim()).filter(Boolean)
@@ -42,7 +42,8 @@ export function Idea() {
           event.preventDefault()
           if (!idea.trim()) return
           run('Designing blueprints…', async () => {
-            const data = await chatJSON(blueprintMessages(idea, level, skills), proposals)
+            const messages = blueprintMessages(idea, level, skills, blueprintCount)
+            const data = await chatJSON(messages, proposalsFor(blueprintCount))
             return { options: data.blueprints, ...downstream }
           })
         }}>
@@ -74,9 +75,22 @@ export function Idea() {
               </label>)}
             </div>
           </fieldset>
-          <label htmlFor="skills">Target skills <small>Optional</small></label>
-          <input id="skills" placeholder="Separate skills with commas" maxLength={500}
-            value={targetSkills} onChange={event => edit({ targetSkills: event.target.value })}/>
+          <div className="idea-preferences">
+            <div>
+              <label htmlFor="skills">Target skills <small>Optional</small></label>
+              <input id="skills" placeholder="e.g. SQL, APIs" maxLength={500}
+                value={targetSkills} onChange={event => edit({ targetSkills: event.target.value })}/>
+            </div>
+            <div>
+              <label htmlFor="blueprint-count">Blueprints</label>
+              <select id="blueprint-count" value={blueprintCount}
+                onChange={event => edit({ blueprintCount: blueprintCounts[event.currentTarget.selectedIndex] })}>
+                {blueprintCounts.map(count => <option key={count} value={count}>
+                  {count === 'Auto' ? 'Auto (3–5)' : count}
+                </option>)}
+              </select>
+            </div>
+          </div>
           <div className="suggestions">
             {suggestions.map(skill => {
               const matches = (item: string) => item.toLowerCase() === skill.toLowerCase()
