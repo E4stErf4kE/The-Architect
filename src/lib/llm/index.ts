@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { useProject } from '../../store'
-import { complete, deadline, RouterError, type ChatConnection, type Message } from './router'
+import { complete, containsKey, deadline, RouterError, type ChatConnection, type Message } from './router'
 import { hosting } from './scope'
 
 export { defaultUrl, endpoint, models, RouterError, type Connection, type Message } from './router'
@@ -41,7 +41,7 @@ export async function chatJSON<T>(
     const content = await complete(connection, request, limit)
     const result = validate(content, schema)
     if (result.success) {
-      if (JSON.stringify(result.data)?.includes(connection.key)) break
+      if (containsKey(JSON.stringify(result.data) ?? '', connection.key)) break
       return result.data
     }
     if (result.error.includes(connection.key)) break

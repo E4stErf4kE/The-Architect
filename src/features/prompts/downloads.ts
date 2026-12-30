@@ -1,3 +1,5 @@
+import { containsKey } from '../../lib/llm/router'
+import { update, useProject } from '../../store'
 import type { PromptStep } from './format'
 
 export const agentsMarkdown = `# Project instructions
@@ -28,7 +30,15 @@ export function promptsMarkdown(prompts: PromptStep[]) {
   }).join('\n')
 }
 
+// Check the final text too, including prompts restored from older projects.
+export function canExport(text: string) {
+  if (!containsKey(text, useProject.getState().key)) return true
+  update({ error: 'Cannot export text containing your 9router API key.' })
+  return false
+}
+
 export function download(filename: 'AGENTS.md' | 'PROMPTS.md', text: string) {
+  if (!canExport(text)) return
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }))
   link.download = filename

@@ -9,6 +9,14 @@ export type ChatConnection = Connection & { model: string }
 
 export class RouterError extends Error {}
 
+// A message can contain plain text or a JSON string embedded in another request.
+export function containsKey(text: string, key: string) {
+  if (!key) return false
+  if (text.includes(key)) return true
+  const escaped = JSON.stringify(key).slice(1, -1)
+  return escaped !== key && text.includes(escaped)
+}
+
 export function deadline(signal?: AbortSignal) {
   const timeout = AbortSignal.timeout(120_000)
   return signal ? AbortSignal.any([signal, timeout]) : timeout
@@ -43,7 +51,7 @@ async function request({ url, key }: Connection, signal: AbortSignal, body?: str
   const base = endpoint.safeParse(url)
   if (!base.success) throw new RouterError('Use a local 9router URL on localhost or 127.0.0.1.')
   if (!key.trim()) throw new RouterError('Enter your 9router API key.')
-  if (base.data.includes(key) || body?.includes(key)) throw new RouterError('Enter the API key only in the API key field.')
+  if (base.data.includes(key)) throw new RouterError('Enter the API key only in the API key field.')
 
   const path = body ? '/chat/completions' : '/models'
   const init: RequestInit = {
@@ -93,6 +101,9 @@ const completion = z.object({ choices: z.array(z.object({
 export async function complete(connection: ChatConnection, messages: readonly Message[], signal: AbortSignal) {
   const model = line.safeParse(connection.model)
   if (!model.success) throw new RouterError('Choose a model or enter a model ID.')
+  if (containsKey(model.data, connection.key) || messages.some(m => containsKey(m.content, connection.key))) {
+    throw new RouterError('Enter the API key only in the API key field.')
+  }
   const body = JSON.stringify({ model: model.data, messages, stream: false })
   const result = completion.safeParse(await request(connection, signal, body))
   const choice = result.data?.choices[0]
@@ -100,7 +111,7 @@ export async function complete(connection: ChatConnection, messages: readonly Me
     throw new RouterError('The response was cut off. Shorten your request or choose another model.')
   }
   const content = choice?.message?.content
-  if (!content?.trim() || content.includes(connection.key)) {
+  if (!content?.trim() || containsKey(content, connection.key)) {
     throw new RouterError('The model returned an invalid response. Retry or choose another model.')
   }
   return content

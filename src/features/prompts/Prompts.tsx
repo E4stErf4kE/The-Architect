@@ -1,6 +1,6 @@
 ﻿import { useEffect, useState } from 'react'
 import { useProject } from '../../store'
-import { agentsMarkdown, download, promptsMarkdown } from './downloads'
+import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
 import type { PromptStep } from './format'
 import { generatePrompts, toggleCheck } from './generate'
 import './prompts.css'
@@ -21,6 +21,7 @@ function Copy({ prompt }: { prompt: string }) {
   }, [status])
 
   return <button type="button" className="secondary" aria-live="polite" onClick={async () => {
+    if (!canExport(prompt)) return
     try {
       await navigator.clipboard.writeText(prompt)
       setStatus('Copied')

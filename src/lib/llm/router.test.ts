@@ -177,6 +177,36 @@ it('rejects credentials echoed in model IDs or exportable prompts', async () => 
   await expect(chat(messages)).rejects.toThrow(/invalid response/)
 })
 
+it('blocks keys that need JSON escaping in outgoing messages and decoded replies', async () => {
+  const key = 'fixture"with\\escapes'
+  const options = { connection: { ...connection, key } }
+  const fetch = vi.fn().mockResolvedValue(completion(JSON.stringify({ reply: key })))
+  vi.stubGlobal('fetch', fetch)
+  await expect(chat([{ role: 'user', content: 'Review ' + key }], options)).rejects.toThrow(/API key field/)
+  await expect(chat([{ role: 'user', content: JSON.stringify({ idea: key }) }], options)).rejects.toThrow(/API key field/)
+  expect(fetch).not.toHaveBeenCalled()
+  await expect(chatJSON(messages, reply, options)).rejects.toThrow(/invalid response/)
+  expect(fetch).toHaveBeenCalledOnce()
+})
+
+it('rejects keys that only appear after decoding structured output', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(completion('{"reply":"fixt\\u0075re"}')))
+  await expect(chatJSON(messages, reply)).rejects.toThrow(/invalid response/)
+})
+
+it('does not repeat a credential from an HTTP error, invalid JSON or network failure', async () => {
+  const echoed = 'Bad credentials: ' + connection.key
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(new Response(echoed, { status: 404 }))
+    .mockResolvedValueOnce(new Response(echoed))
+    .mockRejectedValueOnce(new TypeError(echoed)))
+  for (const expected of [/HTTP 404/, /invalid JSON/, /Could not reach/]) {
+    const result = chat(messages)
+    await expect(result).rejects.toThrow(expected)
+    await expect(result).rejects.not.toThrow(connection.key)
+  }
+})
+
 it('rejects malformed model content without echoing it', async () => {
   const fetch = vi.fn(async () => completion('<script>'))
   vi.stubGlobal('fetch', fetch)

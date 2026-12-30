@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
-import { agentsMarkdown, promptsMarkdown } from './downloads'
+import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
 import { parseAnswer, plan } from './format'
 import { generatePrompts, toggleCheck } from './generate'
 import { PromptCard } from './Prompts'
@@ -147,6 +147,17 @@ it('renders generated HTML and links literally in prompts and checks', async () 
   expect(html).toContain('<span>&lt;a href=&quot;javascript:window.executed=1&quot;&gt;Open&lt;/a&gt;</span>')
   expect(html).toContain('<span>&lt;strong&gt;Check this&lt;/strong&gt;</span>')
   expect(html).not.toMatch(/<img|<a\b|<strong>|<script/i)
+})
+
+it('blocks a key in restored prompt text or a Markdown download before creating a file', () => {
+  const { key } = state()
+  const result = parseAnswer(answer('Build using ' + key))
+  expect(canExport(result.prompt)).toBe(false)
+  update({ error: '' })
+  download('PROMPTS.md', promptsMarkdown([{ ...steps[0], result }]))
+  expect(state().error).toContain('Cannot export')
+  expect(state().error).not.toContain(key)
+  expect(canExport(agentsMarkdown)).toBe(true)
 })
 
 it('preserves local addresses, flags and the scope instruction about future readiness', () => {

@@ -1,4 +1,5 @@
 import { drafts, projects, saveProject, type SavedProject } from '../../lib/db'
+import { containsKey } from '../../lib/llm/router'
 import { blankProject, update, useProject, type Project } from '../../store'
 
 // Use an explicit field list in both directions. Keep the entire review graph in one
@@ -34,7 +35,7 @@ export function watchProjects() {
         state.prompts === previous.prompts && state.selected === previous.selected &&
         (step === previous.step || step < 2)) return
       const data = projectData(state)
-      if (JSON.stringify(data).includes(JSON.stringify(key).slice(1, -1))) {
+      if (containsKey(JSON.stringify(data), key)) {
         update({ storageError: 'Remove the 9router key from project text before saving.' })
         return
       }
