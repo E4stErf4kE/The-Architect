@@ -1,38 +1,79 @@
-﻿# The Architect
+# The Architect
 
-Turn a project idea into an ordered set of prompts for a coding agent. Compare up to five blueprints, choose one, and work through the design with a critical AI reviewer.
+The Architect turns a project idea into a sequence of prompts for a coding agent. Compare designs, ask an AI reviewer to challenge your choices, then give your agent one step at a time. You decide what to build and check the results yourself.
 
-## Run locally
+- **Blueprints** — Choose an exact count from 1 to 5 or let **Auto** suggest 3–5. Compact cards show the approach, difficulty, estimated time and main tools. Expand a card to inspect features, the data model and a flowchart.
+- **Critical discussion** — Ask about tradeoffs, apply or reject a proposed change, or undo an earlier decision. Only the approved design goes into the plan.
+- **Prompts and manual checks** — Each step includes an English prompt and 3–7 checks in the blueprint’s language. Copy a single prompt or download the full sequence as Markdown.
+- **History and dark mode** — Resume projects in the same browser. The theme follows your system until you toggle **Dark mode**.
 
-Clone the repository and open a terminal in its root. Use a current Node.js LTS release with npm. Start your own 9router with at least one model configured.
+Generated projects run locally and stay ready to deploy later. That means environment-based configuration, a safe `.env.example` and a working production build. Deployment and hosting are outside the scope of the generated steps. Keep The Architect itself on localhost. 9router rejects browser preflight requests from non-localhost origins.
+
+## Requirements
+
+- Git, [Node.js 26 LTS](https://nodejs.org/en/about/previous-releases) with npm, and a modern browser.
+- [9router](https://github.com/decolua/9router) running locally with access to a chat model that follows JSON instructions. The first step below installs it.
+
+## Quickstart
+
+### 1. Start 9router
 
 ```sh
-npm ci
-npm run dev
+npm install -g 9router
+9router --host 127.0.0.1
 ```
 
-Open the localhost URL printed by Vite. In Settings, enter an API key created in the 9router dashboard. The base URL defaults to http://localhost:20128/v1 and accepts only localhost or 127.0.0.1. Click **Load models** to search the list or type a model ID directly. Choose a model that follows JSON instructions.
+Open the [9router dashboard](http://localhost:20128). Change the default password, connect a provider and create a 9router API key. Keep 9router running. You’ll use this key in Settings. Leave the provider’s credentials in 9router.
 
-Click **Test connection** to send a short chat request with the current settings. Loading the model list alone cannot verify your key or the provider connection. The test does not save anything or require a passphrase. To save the connection, create a passphrase of at least eight characters and click **Save & continue**.
+### 2. Build and preview The Architect
 
-On **Idea**, describe a project in your preferred language. Optionally choose an experience level and select skills or enter your own, separated by commas. Click **Generate blueprints** to compare up to five approaches. If a flowchart cannot be drawn, the card shows its Mermaid source. Click **Choose blueprint** to start the design review.
+Run these commands in a second terminal.
 
-In **Discuss**, apply or reject proposed changes. Only the approved blueprint goes into the plan. Click **Finalize** to open **Prompts**. The planner outlines the steps, then the writer generates one English prompt at a time. **Cancel** pauses generation. **Resume** skips finished prompts. **Regenerate** replaces a single prompt and resets its checks only when the replacement is valid.
+```sh
+git clone https://github.com/Prakusyaa/The-Architect.git
+cd The-Architect
+npm install
+npm run build
+npm run preview
+```
 
-Review each prompt before using it. **Copy** sends only the prompt to your clipboard. Run the checks under **How to check** after each step and tick them as you go. **PROMPTS.md** contains the complete sequence and checklists. **AGENTS.md** comes from a local template and needs no model request.
+Open the **Local** URL printed by Vite, usually [http://localhost:4173](http://localhost:4173). Keep this terminal open. Use the same browser profile, hostname and port when you return so you can see your saved projects.
 
-Keep the app on localhost. Do not deploy the build to GitHub Pages or another host. 9router rejects preflight requests from non-localhost origins with HTTP 401.
+### 3. Try a project from Settings to Prompts
 
-## Data and privacy
+1. **Settings** — Keep `http://localhost:20128/v1` as the base URL. Paste the 9router API key. Click **Load models** and pick a model from your connected provider, or type its full ID. Click **Test connection** and wait for “Connection successful. The model responded.” Create a separate passphrase of at least eight characters and click **Save & continue**.
+2. **Idea** — Enter `Aplikasi POS`, set **Blueprints** to **2** and click **Generate blueprints**. Compare the two cards. Click **Show more** for details, then **Choose** on the design you want.
+3. **Discuss** — Read the initial review. Try asking “What happens if two cashiers sell the last item at the same time?” Click **Send**. If the reviewer proposes changes, choose **Apply** or **Reject**. Click **Finalize** when you’re satisfied.
+4. **Prompts** — Wait for **All prompts ready**. Review the steps, from project setup through local run instructions. There should be no deployment step. Download **AGENTS.md** for the new project’s root and **PROMPTS.md** for the full plan. Use **Copy** to give your agent just the first prompt. After it finishes, run the checks under **How to check** and tick them off before continuing.
 
-The browser sends the key and project requests directly to your local 9router. Check your router's own forwarding and retention settings before sharing sensitive information. There is no app server or analytics.
+If **Load models** works but **Test connection** fails, check the 9router key and the provider connection. Listing models can succeed even when chat requests fail. Use **Cancel** to pause generation. **Resume** skips finished prompts. **Regenerate** retries a single step and resets its checks when the replacement succeeds.
 
-Settings saves only the base URL, model ID, random salt, IV and encrypted API key in IndexedDB. The browser derives an AES-GCM key from your passphrase using PBKDF2-SHA256 with 600,000 iterations. The app keeps the unlocked API key in memory for this tab. Click **Lock** or reload to require the passphrase again.
+## Screenshots
 
-If you forget your passphrase, use **Delete key** on the unlock screen to clear the saved connection and start over. This leaves your idea draft intact and does not revoke the key in 9router.
+<!-- Replace each placeholder with a local image of a sample project. Exclude keys and private project data. -->
 
-The app saves your idea draft in IndexedDB. Choosing a blueprint starts a project in **History**, including the brief, preferences, blueprint options, discussion, plan, prompts and checklists. Unlock after a reload to continue the last project. Use **History** to open or delete a project, or start a new one. These records stay in this browser profile at the same localhost address and port. Project text is unencrypted. Keep secrets out of your notes and messages.
+| Screen | Screenshot |
+| --- | --- |
+| **Idea** | *Two compact blueprint cards for Aplikasi POS* |
+| **Discuss** | *A reviewer’s proposed change and the decision controls* |
+| **Prompts** | *A prompt and its manual checks in dark mode* |
 
-## Checks
+## Your key and project data
 
-Run `npm test` for Vitest and `npm run build` for strict TypeScript checks and a production build. Tests use simulated responses and require no credentials.
+The app has no backend or analytics. It sends requests directly to your local 9router. Your router may forward project content to the provider you connected. Check its logging and retention settings before sharing sensitive information.
+
+The browser derives a key from your passphrase with PBKDF2 and uses AES-GCM to encrypt the 9router API key. IndexedDB stores the encrypted API key, base URL, model ID, random salt and initialization vector. The app never saves the passphrase. The unlocked API key stays in this tab’s memory until you click **Lock**, reload or close the tab.
+
+- Use a long, unique passphrase. A malicious extension or injected script could read the unlocked key. Revoke an exposed key in 9router.
+- If you forget the passphrase, click **Delete key** on the unlock screen and reconnect. This clears the saved connection and leaves your projects intact. The key remains valid in 9router.
+- Drafts, project history and Markdown downloads are **unencrypted**. Keep secrets out of ideas, discussions and prompts. Clearing site data removes the browser’s saved copy.
+
+See [Architecture](ARCHITECTURE.md) for the design and [Security](SECURITY.md) for limitations and verification steps.
+
+## Development
+
+Run `npm run dev` for local development, `npm test` for Vitest and `npm run build` for strict TypeScript checks and a production build. Tests use simulated responses and need no credentials. GitHub Actions installs dependencies, tests and builds on every push.
+
+## License
+
+[MIT](LICENSE)
