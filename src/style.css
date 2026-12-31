@@ -41,6 +41,29 @@
   --focus: var(--accent);
   --code: var(--raised);
 }
+
+@media (forced-colors: none) {
+  :where(.dark, .dark *) {
+    @supports not selector(::-webkit-scrollbar) {
+      scrollbar-width: thin;
+      scrollbar-color: var(--muted) transparent;
+    }
+
+    &::-webkit-scrollbar { width: 14px; height: 14px }
+    &::-webkit-scrollbar-track, &::-webkit-scrollbar-corner { background: transparent }
+    &::-webkit-scrollbar-thumb {
+      /* Keep a wide drag target around the narrow thumb. */
+      border: 4px solid transparent;
+      border-radius: 999px;
+      background: var(--muted) padding-box;
+    }
+    &::-webkit-scrollbar-thumb:hover, &::-webkit-scrollbar-thumb:active {
+      border-width: 3px;
+      background-color: var(--accent);
+    }
+  }
+}
+
 button:enabled { cursor: pointer }
 button:focus-visible, input:focus, textarea:focus, select:focus {
   outline: 3px solid var(--focus);
