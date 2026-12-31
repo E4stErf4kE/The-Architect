@@ -38,6 +38,14 @@
 .dark .review-text pre, .dark .review-text :not(pre) > code { outline: 1px solid var(--border) }
 .review-text pre { white-space: pre-wrap; padding: 12px }
 .review-text :not(pre) > code { padding: 2px 4px }
+.review-table { overflow-x: auto; border: 1px solid var(--control-line); border-radius: 8px }
+.review-table:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+.review-table table { width: 100%; border-collapse: collapse; text-align: left }
+.review-table :is(th, td) { min-width: 8rem; padding: 8px 12px; vertical-align: top }
+.review-table th { background: light-dark(var(--secondary), var(--bg)); color: var(--secondary-text); font-weight: 600 }
+.review-table td { border-top: 1px solid var(--control-line) }
+.review-table :is(th, td) + :is(th, td) { border-left: 1px solid var(--control-line) }
+.review-table code { overflow-wrap: normal }
 .impact, .past-proposal { font-size: 14px }
 .impact strong { color: var(--secondary-text); margin-right: 5px }
 .past-proposal { margin-top: 12px }

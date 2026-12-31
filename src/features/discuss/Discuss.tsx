@@ -27,6 +27,11 @@ export const ReviewMessage = memo(function ReviewMessage({ entry, current }: { e
       <Markdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={['img']} components={{
         // Markdown clears unsafe URLs. An empty href would still reload the page.
         a: ({ href, title, children }) => href ? <a href={href} title={title}>{children}</a> : children,
+        table: ({ children }) => (
+          <div className="review-table" role="region" aria-label="Review table" tabIndex={0}>
+            <table>{children}</table>
+          </div>
+        ),
       }}>{reply}</Markdown>
     </div>
     <p className="impact"><strong>Impact</strong> {impact}</p>
