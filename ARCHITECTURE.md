@@ -1,6 +1,6 @@
 # How The Architect works
 
-The Architect is a browser app. Vite serves the page on localhost. Once the page loads, the browser manages the project, talks to 9router and creates the Markdown downloads.
+The Architect runs on one machine. `npm start` builds the React app with Vite and starts a [local Node server](server/start.ts) on IPv4 loopback. The browser manages the project and creates the Markdown downloads. Only the selected provider receives each AI request.
 
 ```mermaid
 flowchart TB
@@ -8,18 +8,27 @@ flowchart TB
         App["React screens and project state"]
         App <-->|Save and resume| DB[("IndexedDB")]
         App -->|Download| Files["AGENTS.md and PROMPTS.md"]
-        App -->|Request| Client["9router client"]
+        App -->|Request| Client["Shared chat client"]
         Client -->|Validate reply with Zod and the prompt parser| App
     end
     Client <--> Router["9router on localhost"]
     Router <--> Provider["Your configured provider"]
+    Client <--> Local["Local ChatGPT routes"]
+    Local <--> OpenAI["OpenAI OAuth, Models and Responses"]
+    Local <--> Credentials[("Private account file")]
 ```
 
-## Why there is no app backend
+## Why there is a local server
 
-The browser already has everything needed to keep a draft, display a review and build text files. React draws the screens. Zustand holds the current session. Dexie reads and writes IndexedDB, the browser’s local database. Only the theme preference goes into `localStorage`. A backend would add another place to handle credentials and project text.
+The [open-source Sign in with ChatGPT flow](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) needs a loopback callback and protected storage for rotating credentials. Serving the built UI and the API from the same process keeps OAuth tokens out of browser JavaScript. A single process on port 4173 owns the file and serializes refreshes for each registration.
 
-The only service the app calls is your 9router. The [client](src/lib/llm/router.ts) loads model IDs from `/models` and sends chat requests to `/chat/completions`. It puts the key in the `x-api-key` header and refuses redirects. Your router decides which provider receives the request. That provider can be remote, so running the app locally does not guarantee that the text stays on your machine.
+1. The [account manager](server/accounts.ts) persists an opaque host ID and starts dynamic OAuth registration. The authorization code returns to `http://127.0.0.1:4173/auth/callback`. The [OAuth module](server/auth.ts) uses PKCE and verifies state, the ID token’s signature and claims, the issued client ID and the granted scopes. Returning registrations must match the verified subject. Each browser tab explicitly selects its account using a local ID.
+2. The [ChatGPT routes](server/app.ts) request the account’s [model catalog](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference). The picker shows listed display names in server order. The server checks each selected slug against the catalog for that credential set. A refresh or new sign-in requires a fresh catalog.
+3. The [inference adapter](server/chatgpt.ts) maps system messages to instructions and sends the remaining history as input to the public Responses API. It follows the [preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) with streaming enabled and storage disabled. Only a completed stream yields text. Cancellation, disconnect or the 180-second deadline stops upstream work. Failed requests never trigger a ChatGPT inference retry or a fallback to another account or provider.
+
+The [shared client](src/lib/llm/index.ts) captures the provider choice before each operation. With 9router, its [browser adapter](src/lib/llm/router.ts) calls `/models` and `/chat/completions` directly using `x-api-key`. Its original 120-second deadline and retry policy remain in place. Your router decides which provider receives the request.
+
+React draws the screens. Zustand holds the current session. Dexie reads and writes projects in IndexedDB. Only the theme goes into `localStorage`. The local server never writes the project, model output or conversation history to disk.
 
 ## Why localhost matters
 
@@ -49,6 +58,6 @@ IndexedDB stores the salt, initialization vector and ciphertext with the readabl
 
 TypeScript checks our code before it runs. It cannot tell whether a model actually returned two blueprints or gave a difficulty of 12 out of 5. [Zod schemas](src/lib/llm/index.ts) check the data when it arrives. For an invalid structured reply, the client can ask the model to correct it once. If validation fails again, the screen reports an error.
 
-The writer returns plain text. A [separate parser](src/features/prompts/format.ts) requires one `===CHECKS===` separator and 3–7 manual checks. The app also screens blueprints, plans and written steps for hosting and deployment instructions. A failed step can be regenerated without discarding the others.
+The writer returns plain text. A [separate parser](src/features/prompts/format.ts) reads 3–7 manual checks after the `===CHECKS===` separator. A completed prompt without usable checks stays available and the user can request checks separately. A failed step can be regenerated without discarding the others.
 
 Passing these checks does not prove that the design is sound. The app treats output as untrusted, displays prompts as text and disables raw HTML and images in reviews. It shows diagrams as inert images or falls back to source text. You review the instructions before giving them to a coding agent.

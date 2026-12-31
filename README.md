@@ -12,11 +12,34 @@ Generated projects run locally and stay ready to deploy later. That means enviro
 ## Requirements
 
 - Git, [Node.js 26 LTS](https://nodejs.org/en/about/previous-releases) with npm, and a modern browser.
-- [9router](https://github.com/decolua/9router) running locally with access to a chat model that follows JSON instructions. The first step below installs it.
+- Choose **one** provider. ChatGPT requires an [eligible ChatGPT Plus or Pro account](https://developers.openai.com/siwc/quickstart) and permission to use the plan. [9router](https://github.com/decolua/9router) requires a local router, a router API key and a model that follows JSON instructions.
 
 ## Quickstart
 
-### 1. Start 9router
+### 1. Start The Architect
+
+```sh
+git clone https://github.com/Prakusyaa/The-Architect.git
+cd The-Architect
+npm ci
+npm start
+```
+
+Open [http://localhost:4173](http://localhost:4173). Keep the terminal open. Run `npm start` again when you return. Use the same browser profile, hostname and port to see your saved projects. The server only listens on your machine. Leave port 4173 free for it.
+
+### 2. Choose a provider in Settings
+
+#### ChatGPT
+
+1. Select **ChatGPT** and click **Continue with ChatGPT**. Sign in on OpenAI’s page, choose your workspace and allow The Architect to use your plan. You don’t need 9router or an API key.
+2. After returning to the app, choose a model and click **Save & continue**. On later visits, select your saved account. To use another workspace, select **Add an account or workspace**. The models refresh for that account.
+3. Blueprints, reviews and prompts use your plan or available credits. A project can make several requests, including one per writing step. [Manage usage](https://chatgpt.com/settings/usage) shows applicable limits. The app stops on a usage limit and never switches accounts or providers automatically.
+
+To **sign out**, go to **Settings → ChatGPT**, select the account and click **Sign out**. This clears its local tokens and requests revocation. It keeps the account label, registration and project history. Closing a tab or stopping the server leaves the sign-in saved. If revocation cannot be confirmed, disconnect the app in ChatGPT Settings.
+
+#### 9router
+
+In a second terminal, install and start 9router if needed.
 
 ```sh
 npm install -g 9router
@@ -25,29 +48,18 @@ npm install -g 9router
 
 Open the [9router dashboard](http://localhost:20128). Change the default password, connect a provider and create a 9router API key. Keep 9router running. You’ll use this key in Settings. Leave the provider’s credentials in 9router.
 
-### 2. Build and preview The Architect
+Choose **9router** in Settings. Keep `http://localhost:20128/v1` as the base URL, paste the router key, then click **Load models** or type a full model ID. **Test connection** sends a real request to that model. Create a separate passphrase of at least eight characters and click **Save & continue**. Use **Lock** to clear the unlocked key from this tab.
 
-Run these commands in a second terminal.
+### 3. Try a project with either provider
 
-```sh
-git clone https://github.com/Prakusyaa/The-Architect.git
-cd The-Architect
-npm install
-npm run build
-npm run preview
-```
-
-Open the **Local** URL printed by Vite, usually [http://localhost:4173](http://localhost:4173). Keep this terminal open. Use the same browser profile, hostname and port when you return so you can see your saved projects.
-
-### 3. Try a project from Settings to Prompts
-
-1. **Settings** — Keep `http://localhost:20128/v1` as the base URL. Paste the 9router API key. Click **Load models** and pick a model from your connected provider, or type its full ID. Click **Test connection** and wait for “Connection successful. The model responded.” Create a separate passphrase of at least eight characters and click **Save & continue**.
+1. **Settings** — You can return here to change the provider or model. Click **Save & continue** to use your selection for subsequent requests.
 2. **Idea** — Enter `Aplikasi POS`, set **Blueprints** to **2** and click **Generate blueprints**. Compare the two cards. Click **Show more** for details, then **Choose** on the design you want.
 3. **Discuss** — Read the initial review. Try asking “What happens if two cashiers sell the last item at the same time?” Click **Send**. If the reviewer proposes changes, choose **Apply** or **Reject**. Click **Finalize** when you’re satisfied.
 4. **Prompts** — Wait for **All prompts ready**. Review the steps, from project setup through local run instructions. There should be no deployment step. Download **AGENTS.md** for the new project’s root and **PROMPTS.md** for the full plan. Use **Copy** to give your agent just the first prompt. After it finishes, run the checks under **How to check** and tick them off before continuing.
 
 ### If a step stalls
 
+- For an expired ChatGPT session, click **Sign in again**. If a model becomes unavailable, choose another model in Settings. An interrupted or incomplete response is discarded. **Cancel** stops the current request.
 - If **Load models** works but **Test connection** fails, check the 9router key and the provider connection. Listing models can succeed even when chat requests fail.
 - If you see **Generation paused**, click **Resume**. The app skips completed prompts and retries missing ones. You can also pause with **Cancel** and resume later.
 - If a prompt arrives without usable checks, the app saves it and continues. Click **Generate checks** under that prompt to request just the checklist. You can copy or download the prompt without checks.
@@ -67,9 +79,9 @@ Open the **Local** URL printed by Vite, usually [http://localhost:4173](http://l
 
 ![RoomLedger’s first implementation prompt with options to copy it or download PROMPTS.md and AGENTS.md](img/Prompts.png)
 
-## Your key and project data
+## Credentials and project data
 
-The app has no backend or analytics. It sends requests directly to your local 9router. Your router may forward project content to the provider you connected. Check its logging and retention settings before sharing sensitive information.
+The app has no analytics. With ChatGPT, a local Node server holds the OAuth credentials in `~/.the-architect/credentials.json` and sends your request and relevant history to OpenAI. Protect this file like a password. With 9router, the browser sends requests directly to your local router, which may forward project content to your configured provider.
 
 The browser derives a key from your passphrase with PBKDF2 and uses AES-GCM to encrypt the 9router API key. IndexedDB stores the encrypted API key, base URL, model ID, random salt and initialization vector. The app never saves the passphrase. The unlocked API key stays in this tab’s memory until you click **Lock**, reload or close the tab.
 
@@ -81,7 +93,7 @@ See [Architecture](ARCHITECTURE.md) for the design and [Security](SECURITY.md) f
 
 ## Development
 
-Run `npm run dev` for local development, `npm test` for Vitest and `npm run build` for strict TypeScript checks and a production build. Tests use simulated responses and need no credentials. GitHub Actions installs dependencies, tests and builds on every push.
+Run `npm run dev` for Vite hot reload, `npm test` for Vitest and `npm run build` for strict TypeScript checks and a production build. Use `npm start` for both providers. The Vite-only dev and preview servers don’t run the ChatGPT routes. Tests use simulated responses and need no credentials. GitHub Actions installs dependencies, tests and builds on every push.
 
 ## License
 
