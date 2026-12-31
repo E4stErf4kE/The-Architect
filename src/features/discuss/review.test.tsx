@@ -134,6 +134,25 @@ it('renders Markdown, verdict and changes without raw HTML, external images or a
   expect(renderToStaticMarkup(<ReviewMessage entry={{ ...entry, proposal: null }} current/>)).not.toContain('Proposed changes')
 })
 
+it('renders GFM table cells and surrounding Markdown while ignoring raw HTML', () => {
+  const reply = [
+    '### Storage options', '',
+    '| Option | API | Notes |',
+    '| --- | --- | --- |',
+    '| **IndexedDB** | `open()` | Local <script>window.executed=1</script> |',
+    '| **Storage** | `getItem()` | Synchronous |', '',
+    '- Read the [guide](https://example.org/docs)', '',
+    '```', 'load()', '```',
+  ].join('\n')
+  const html = renderToStaticMarkup(<ReviewMessage entry={{ ...alternative, reply, proposal: null }} current/>)
+  for (const text of ['<h3>Storage options</h3>', '<table>', '<thead>', '<th>Option</th>', '<tbody>',
+    '<td><strong>IndexedDB</strong></td>', '<td><code>open()</code></td>', '<td>Synchronous</td>',
+    '<li>Read the <a href="https://example.org/docs">guide</a></li>', '<pre><code>load()']) {
+    expect(html).toContain(text)
+  }
+  expect(html).not.toMatch(/<script|&lt;script/i)
+})
+
 it('keeps the label of an unsafe link without making it clickable or loading an image', () => {
   const reply = [
     '<img src=x onerror=window.executed=1>',
