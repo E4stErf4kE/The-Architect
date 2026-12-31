@@ -7,8 +7,8 @@
 .idea-editor label small, .experience small { margin-left: 5px }
 .idea-editor .field-heading label { margin: 0 }
 .idea-editor input, .idea-editor textarea, .idea-editor select { padding: 11px 13px }
-.idea-preferences { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: end }
-.idea-preferences select { min-width: 126px; cursor: pointer }
+.idea-preferences { display: grid; grid-template-columns: minmax(0, 1fr) 8.5rem; gap: 14px; align-items: end }
+.idea-preferences select { cursor: pointer }
 .idea-editor textarea { min-height: 95px }
 .experience { min-width: 0 }
 .experience > div {
@@ -105,10 +105,12 @@
 }
 @media (max-width: 510px), (min-width: 761px) and (max-width: 860px) {
   .idea-preferences { gap: 8px }
-  .idea-preferences select { min-width: 0; padding-inline: 8px }
   .experience > div { grid-template-columns: repeat(2, 1fr) }
   .features { grid-template-columns: 1fr }
   .idea-editor .field-heading { flex-wrap: wrap; gap: 2px 6px }
+}
+@media (max-width: 380px) {
+  .idea-preferences { grid-template-columns: minmax(0, 1fr); gap: 0 }
 }
 @media (min-width: 761px) and (max-height: 880px) {
   .idea-editor form { padding-block: 24px }
