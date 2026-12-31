@@ -55,13 +55,17 @@ Open the **Local** URL printed by Vite, usually [http://localhost:4173](http://l
 
 ## Screenshots
 
-<!-- Replace each placeholder with a local image of a sample project. Exclude keys and private project data. -->
+### Idea
 
-| Screen | Screenshot |
-| --- | --- |
-| **Idea** | *Two compact blueprint cards for Aplikasi POS* |
-| **Discuss** | *A reviewer’s proposed change and the decision controls* |
-| **Prompts** | *A prompt and its manual checks in dark mode* |
+![Project idea for a boarding room management website with two blueprints selected](img/Idea.png)
+
+### Discuss
+
+![The design reviewer asks whether RoomLedger needs to support shared rooms](img/Discuss.png)
+
+### Prompts
+
+![RoomLedger’s first implementation prompt with options to copy it or download PROMPTS.md and AGENTS.md](img/Prompts.png)
 
 ## Your key and project data
 
