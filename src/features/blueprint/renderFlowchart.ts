@@ -8,27 +8,47 @@ mermaid.initialize({
   theme: 'base',
 })
 
-const colors = {
-  light: {
-    primaryColor: '#ffffff', primaryTextColor: '#172638',
-    primaryBorderColor: '#6483a4', lineColor: '#526f8d',
-  },
-  dark: {
-    darkMode: true, background: '#101e30',
-    primaryColor: '#263f5b', primaryTextColor: '#edf5ff',
-    primaryBorderColor: '#91b5d8', lineColor: '#a4c5e6',
-  },
+const lightColors = {
+  primaryColor: '#ffffff', primaryTextColor: '#172638',
+  primaryBorderColor: '#6483a4', lineColor: '#526f8d',
+}
+
+function darkColors() {
+  // An SVG loaded as an image cannot inherit the page's custom properties.
+  const style = getComputedStyle(document.documentElement)
+  const color = (name: string) => style.getPropertyValue(name).trim()
+  const text = color('--text')
+  return {
+    darkMode: true, background: color('--surface'),
+    primaryColor: color('--raised'), primaryBorderColor: color('--accent'),
+    primaryTextColor: text, nodeTextColor: text, lineColor: color('--muted'),
+    clusterBkg: color('--bg'), clusterBorder: color('--border'), titleColor: text,
+    flowchartEdgeLabelColor: text, flowchartSymbolColor: color('--accent'),
+  }
+}
+
+function applyDarkColors(svg: string, colors: ReturnType<typeof darkColors>) {
+  // Mermaid emits literal paint attributes for style, classDef and linkStyle overrides.
+  // Leave its themed variables, unfilled shapes and label contents intact.
+  return svg.replace(/<\w+ [^>]*>/g, tag => {
+    const fill = tag.startsWith('<text ') || tag.startsWith('<tspan ') ? colors.nodeTextColor
+      : tag.includes('class="marker"') ? colors.lineColor : colors.primaryColor
+    return tag.replace(/ fill="(?!var\(|none")[^"]+"/g, ` fill="${fill}"`)
+      .replace(/ stroke="(?!var\(|none")[^"]+"/g, ` stroke="${colors.primaryBorderColor}"`)
+  })
 }
 
 export async function flowchartImage(source: string, theme: Theme = 'light') {
   // Only accept top-down flowcharts, without embedded configuration directives.
   if (!/^flowchart\s+TD\b/.test(source) || /%%\s*\{/.test(source)) return null
   try {
+    const dark = theme === 'dark' ? darkColors() : null
     const { svg, width, height } = await mermaid.render('blueprint-flow', source, {
-      config: { themeVariables: colors[theme] },
+      config: { themeVariables: dark ?? lightColors },
     })
     // An image keeps diagram links, styles and event handlers outside the app DOM.
-    return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), width, height }
+    const image = dark ? applyDarkColors(svg, dark) : svg
+    return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image), width, height }
   } catch {
     return null
   }

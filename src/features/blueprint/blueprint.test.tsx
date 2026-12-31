@@ -113,11 +113,33 @@ it('starts with a compact summary and mounts the flowchart and complete details 
   }
 })
 
+function mockDarkTheme() {
+  const colors: Record<string, string> = {
+    '--bg': '#141210', '--surface': '#1d1a17', '--raised': '#26221e', '--border': '#38322c',
+    '--text': '#f1ece6', '--muted': '#b0a79d', '--accent': '#e8a95b',
+  }
+  vi.stubGlobal('document', { documentElement: {} })
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (name: string) => colors[name] ?? '' }))
+  return Object.values(colors)
+}
+
 it('renders independent light and dark Mermaid images for the same open chart', async () => {
-  const [light, dark] = await Promise.all([flowchartImage(pos.flowchart, 'light'), flowchartImage(pos.flowchart, 'dark')])
+  const colors = mockDarkTheme()
+  const source = 'flowchart TD\n subgraph Shop\n A[Scan] -->|Ready| B[Save]\n end'
+  const [light, dark] = await Promise.all([flowchartImage(source, 'light'), flowchartImage(source, 'dark')])
   expect(decodeURIComponent(light!.src)).toContain('#ffffff')
-  expect(decodeURIComponent(dark!.src)).toContain('#263f5b')
-  expect(await flowchartImage(pos.flowchart, 'light')).toEqual(light)
+  const svg = decodeURIComponent(dark!.src)
+  for (const color of colors) expect(svg).toContain(color)
+  expect(await flowchartImage(source, 'light')).toEqual(light)
+})
+
+it('keeps chart style overrides from replacing dark colors or changing labels', async () => {
+  mockDarkTheme()
+  const source = 'flowchart TD\n A["Use #123456"] --> B:::custom\n classDef custom fill:#000,color:white\n style A stroke:red\n linkStyle 0 stroke:blue'
+  const dark = decodeURIComponent((await flowchartImage(source, 'dark'))!.src)
+  expect(dark).toContain('Use #123456')
+  expect(dark).not.toMatch(/(?:fill|stroke)="(?:#000|white|red|blue)"/)
+  expect(decodeURIComponent((await flowchartImage(source))!.src)).toContain('fill="#000"')
 })
 
 it('keeps HTML in AI card text and Mermaid labels inert', async () => {

@@ -23,7 +23,7 @@ export function Drawing() {
   return <aside aria-hidden="true">
     <div className="plate"><span>FIG. 01</span><span>AXONOMETRIC</span></div>
     <svg viewBox="0 0 420 420" width="100%" fill="none" stroke="#355477" strokeWidth="1.15" strokeLinejoin="round">
-      <g stroke="#849eb7" strokeWidth=".8">
+      <g stroke="light-dark(#849eb7, var(--border))" strokeWidth=".8">
         {[-20, 0, 160, 180].map(t => <g key={t}>
           <line x1={210+t+45} y1={272+(t-45)*.48} x2={210+t-205} y2={272+(t+205)*.48}/>
           <line x1={210-t-45} y1={272+(t-45)*.48} x2={210-t+205} y2={272+(t+205)*.48}/>
@@ -49,7 +49,7 @@ export function Drawing() {
         <Block x={0} y={0} z={168} w={160} d={160} h={8}/>
         <path strokeDasharray="4 3" d="M50 173v-44M370 173v-44M210 250v-44"/>
         <Block x={0} y={0} z={217} w={160} d={160} h={8} tone="roof"/>
-        <path stroke="#ce501b" d="M68 124L210 56L352 124L210 192Z M210 56v7l-135 65M210 63l135 65"/>
+        <path stroke="light-dark(#ce501b, var(--on-accent))" d="M68 124L210 56L352 124L210 192Z M210 56v7l-135 65M210 63l135 65"/>
         <Block x={34} y={25} z={225} w={47} d={34} h={15} tone="roof"/>
       </g>
     </svg>

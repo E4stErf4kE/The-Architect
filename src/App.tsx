@@ -20,7 +20,7 @@ export function App() {
       <div className="flex items-center gap-3">
         <svg width="36" height="38" viewBox="0 0 36 38" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round">
           <path d="M2 28L18 3L34 28L18 36Z M18 3V36M2 28L18 20L34 28"/>
-          <path d="M10 24L18 12L26 24" stroke="#e95b20"/>
+          <path d="M10 24L18 12L26 24" stroke="light-dark(#e95b20, var(--accent))"/>
         </svg>
         The Architect
       </div>

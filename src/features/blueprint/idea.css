@@ -16,7 +16,7 @@
   grid-template-columns: repeat(4, 1fr);
   margin-top: 8px;
   border-radius: 9px;
-  background: light-dark(#eff3f7, #101b2b);
+  background: light-dark(#eff3f7, var(--raised));
   padding: 4px;
   gap: 3px;
 }
@@ -25,16 +25,17 @@
   text-align: center; font-size: 13px; color: var(--muted); cursor: pointer;
 }
 .experience input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: inherit }
-.experience label:has(:checked) { background: var(--surface); color: var(--link); box-shadow: 0 1px 4px #25395426 }
-.experience label:has(:focus-visible) { outline: 3px solid #f8b48c }
+.experience label:has(:checked) { background: var(--surface); color: var(--link) }
+:root:not(.dark) .experience label:has(:checked) { box-shadow: 0 1px 4px #25395426 }
+.experience label:has(:focus-visible) { outline: 3px solid var(--focus) }
 .experience label:hover { color: var(--link) }
 .suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px }
 .suggestions button {
-  padding: 4px 10px; font-size: 13px; color: var(--blue-ink);
-  border: 1px solid var(--line); border-radius: 20px;
+  padding: 4px 10px; font-size: 13px; color: var(--secondary-text);
+  border: 1px solid var(--border); border-radius: 20px;
 }
 .suggestions button:enabled:hover, .suggestions [aria-pressed=true] {
-  color: var(--link); background: var(--warm); border-color: light-dark(#f4b692, #bd6e46);
+  color: var(--link); background: var(--highlight); border-color: light-dark(#f4b692, var(--accent));
 }
 .idea-editor .primary { margin-top: 24px }
 .idea-model { display: block; margin-top: 12px; text-align: center }
@@ -43,7 +44,7 @@
 .idea-page h2 { outline: none; scroll-margin-top: 20px }
 .blueprint { display: block; margin-top: 14px; padding: 20px 24px; font-size: 15px }
 .blueprint-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(310px, 34%); gap: 24px }
-.blueprint-comparison { display: grid; align-content: center; gap: 12px; padding-left: 22px; border-left: 1px solid var(--line) }
+.blueprint-comparison { display: grid; align-content: center; gap: 12px; padding-left: 22px; border-left: 1px solid var(--border) }
 .blueprint-meta, .difficulty, .estimate, .blueprint-actions, .details-toggle, .tags {
   display: flex; align-items: center; gap: 8px;
 }
@@ -54,32 +55,35 @@
 .details-toggle[aria-expanded=true] svg { transform: rotate(180deg) }
 .blueprint-actions .primary { margin: 0; padding: 9px 18px }
 .tags { flex-wrap: wrap; gap: 6px }
-.tags li { padding: 3px 9px; background: var(--soft-blue); color: var(--blue-ink); font-size: 13px; border-radius: 6px }
+.tags li { padding: 3px 9px; background: var(--secondary); color: var(--secondary-text); font-size: 13px; border-radius: 6px }
 .estimate svg { flex: none }
 .difficulty > span { display: flex; gap: 3px; align-items: end }
-.difficulty > span span { width: 5px; height: 14px; background: light-dark(#e2e8ef, #41536a); border-radius: 2px }
-.difficulty .filled { background: #e95b20 }
+.difficulty > span span { width: 5px; height: 14px; background: light-dark(#e2e8ef, var(--border)); border-radius: 2px }
+.difficulty .filled { background: light-dark(#e95b20, var(--accent)) }
 .blueprint h3 { font-size: 22px; font-weight: 650; line-height: 1.25; letter-spacing: -.025em; margin-bottom: 6px }
 .blueprint p { max-width: none }
-.blueprint .angle { border-left: 3px solid #ed8045; padding-left: 10px; margin-top: 10px; color: light-dark(#283c54, #d3e2f4); font-size: 14px }
+.blueprint .angle { border-left: 3px solid light-dark(#ed8045, var(--accent)); padding-left: 10px; margin-top: 10px; color: light-dark(#283c54, var(--text)); font-size: 14px }
 .angle strong { margin-right: 6px }
 .blueprint-body {
   display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px;
-  margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line);
+  margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border);
 }
 .blueprint-details { display: grid; gap: 20px; align-content: start; color: var(--muted) }
-.blueprint h4, .diagram figcaption { margin-bottom: 8px; font-size: 16px; font-weight: 650; color: var(--ink) }
+.blueprint h4, .diagram figcaption { margin-bottom: 8px; font-size: 16px; font-weight: 650; color: var(--text) }
 .features { display: grid; grid-template-columns: 1fr 1fr; gap: 18px }
 .features ul { padding-left: 17px; list-style: disc }
-.features li::marker { color: #647f9d }
+.features li::marker { color: light-dark(#647f9d, var(--muted)) }
 .features li + li { margin-top: 5px }
-.blueprint dl > div { display: grid; grid-template-columns: 28% 1fr; gap: 12px; border-top: 1px solid var(--line); padding-block: 8px }
-.blueprint dt { font-weight: 600; color: var(--blue-ink) }
+.blueprint dl > div { display: grid; grid-template-columns: 28% 1fr; gap: 12px; border-top: 1px solid var(--border); padding-block: 8px }
+.blueprint dt { font-weight: 600; color: var(--secondary-text) }
 .fields { font: 14px/1.6 Consolas, monospace }
 .diagram {
-  padding: 16px; border: 1px solid var(--line); border-radius: 10px;
-  background: linear-gradient(#7998bb14 1px, transparent 1px), linear-gradient(90deg,#7998bb14 1px, transparent 1px), light-dark(#f2f7fc, #101e30);
-  background-size: 20px 20px; min-width: 0; align-self: start;
+  padding: 16px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); min-width: 0; align-self: start;
+}
+:root:not(.dark) .diagram {
+  background: linear-gradient(#7998bb14 1px, transparent 1px), linear-gradient(90deg,#7998bb14 1px, transparent 1px), #f2f7fc;
+  background-size: 20px 20px;
 }
 .diagram figcaption, .diagram dialog > div:first-child {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px;
@@ -89,9 +93,9 @@
 .diagram > img { max-height: 430px; margin: auto; object-fit: contain }
 .diagram dialog { max-width: 94vw; max-height: 90dvh; margin: auto; padding: 20px; border-radius: 14px; color: inherit; background: var(--surface) }
 .diagram dialog[open] { display: flex; flex-direction: column }
-.diagram dialog::backdrop { background: #17263899 }
+.diagram dialog::backdrop { background: light-dark(#17263899, color-mix(in srgb, var(--bg) 75%, transparent)) }
 .diagram dialog img { max-width: none; margin: auto }
-.diagram pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; margin-top: 8px }
+.diagram pre { background: light-dark(transparent, var(--raised)); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; margin-top: 8px }
 @media (max-width: 760px) {
   .idea-editor { display: block }
   .idea-editor form { padding: 30px 22px }
