@@ -28,7 +28,7 @@ export function promptsMarkdown(prompts: PromptStep[]) {
     return [
       '## ' + (index + 1) + '. ' + literal(title), '',
       fence + 'text', result.prompt, fence, '',
-      '### How to check', '', ...checks, '',
+      ...(checks.length ? ['### How to check', '', ...checks, ''] : []),
     ].join('\n')
   }).join('\n')
 }

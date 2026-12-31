@@ -15,18 +15,19 @@ export type PromptStep = z.infer<typeof plan>['steps'][number] & {
 }
 
 export function parseAnswer(answer: string) {
-  const parts = answer.replace(/\r\n?/g, '\n').split(/^===CHECKS===$/m)
-  if (parts.length !== 2 || parts[0].includes('===CHECKS===')) {
-    throw new RouterError('Expected one line containing only ===CHECKS===. Regenerate this step.')
-  }
-  const prompt = parts[0].trim()
+  const [body, checklist, extra] = answer.replace(/\r\n?/g, '\n').split(/^[ \t]*===CHECKS===[ \t]*$/m)
+  const prompt = body.trim()
   if (!prompt) throw new RouterError('The model returned an empty prompt.')
-  const checks = parts[1].split('\n').map(line => line.trim()).filter(Boolean).map(line => ({
+  // Missing or malformed checks can be requested separately.
+  return { prompt, checks: checklist && extra === undefined ? parseChecks(checklist) : [] }
+}
+
+export function parseChecks(text: string): Check[] {
+  const lines = text.trim().replace(/^===CHECKS===[ \t]*\r?\n/, '').split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean)
+  if (lines.length < 3 || lines.length > 7 || lines.some(line => line.includes('===CHECKS==='))) return []
+  const checks = lines.map(line => ({
     text: line.replace(/^(?:[-*•]|\d+[.)])(?:\s+|$)/, '').replace(/^\[[ xX]\](?:\s+|$)/, ''),
     done: false,
   }))
-  if (checks.length < 3 || checks.length > 7 || checks.some(check => !check.text || check.text.includes('===CHECKS==='))) {
-    throw new RouterError('Expected 3 to 7 manual checks, one per line. Regenerate this step.')
-  }
-  return { prompt, checks }
+  return checks.every(check => check.text) ? checks : []
 }

@@ -4,7 +4,7 @@ The Architect turns a project idea into a sequence of prompts for a coding agent
 
 - **Blueprints** — Choose an exact count from 1 to 5 or let **Auto** suggest 3–5. Compact cards show the approach, difficulty, estimated time and main tools. Expand a card to inspect features, the data model and a flowchart.
 - **Critical discussion** — Ask about tradeoffs, apply or reject a proposed change, or undo an earlier decision. Only the approved design goes into the plan.
-- **Prompts and manual checks** — Each step includes an English prompt and 3–7 checks in the blueprint’s language. Copy a single prompt or download the full sequence as Markdown.
+- **Prompts and manual checks** — Each step has an English prompt. The app asks for 3–7 checks in the blueprint’s language. Copy a single prompt or download the full sequence as Markdown.
 - **History and dark mode** — Resume projects in the same browser. The theme follows your system until you toggle **Dark mode**.
 
 Generated projects run locally and stay ready to deploy later. That means environment-based configuration, a safe `.env.example` and a working production build. Deployment and hosting are outside the scope of the generated steps. Keep The Architect itself on localhost. 9router rejects browser preflight requests from non-localhost origins.
@@ -50,6 +50,7 @@ Open the **Local** URL printed by Vite, usually [http://localhost:4173](http://l
 
 - If **Load models** works but **Test connection** fails, check the 9router key and the provider connection. Listing models can succeed even when chat requests fail.
 - If you see **Generation paused**, click **Resume**. The app skips completed prompts and retries missing ones. You can also pause with **Cancel** and resume later.
+- If a prompt arrives without usable checks, the app saves it and continues. Click **Generate checks** under that prompt to request just the checklist. You can copy or download the prompt without checks.
 - A warning under a prompt flags a possible deployment command. Review it before using the prompt. The warning runs locally and never pauses generation or blocks downloads. **Regenerate** replaces one prompt and resets its checks.
 
 ## Screenshots

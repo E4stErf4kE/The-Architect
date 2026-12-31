@@ -3,7 +3,7 @@ import { hasDeploymentCommand } from '../../lib/llm/scope'
 import { useProject } from '../../store'
 import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
 import type { PromptStep } from './format'
-import { generatePrompts, toggleCheck } from './generate'
+import { generateChecks, generatePrompts, toggleCheck } from './generate'
 import './prompts.css'
 
 function DownloadIcon() {
@@ -59,13 +59,17 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
       {hasDeploymentCommand(result.prompt) && <small className="scope-warning" role="note">
         Review the deployment command in this prompt before using it.
       </small>}
-      <fieldset className="checks">
+      {result.checks.length ? <fieldset className="checks">
         <legend>How to check <small>{result.checks.filter(check => check.done).length} / {result.checks.length}</small></legend>
         {result.checks.map(({ text, done }, i) => <label key={i}>
           <input type="checkbox" checked={done} disabled={writing} onChange={() => toggleCheck(index, i)}/>
           <span>{text}</span>
         </label>)}
-      </fieldset>
+      </fieldset> : <div className="prompt-actions">
+        <button type="button" className="secondary" disabled={!!generation} onClick={() => generateChecks(index)}>
+          Generate checks
+        </button>
+      </div>}
     </>}
   </article>
 }
@@ -97,7 +101,7 @@ export function Prompts() {
       <div className="prompt-row">
         <div role="status">
           <strong>{generation ? busy : complete ? 'All prompts ready' : error ? 'Planning failed' : 'Generation paused'}</strong>
-          {prompts.length > 0 && <small>{complete
+          {prompts.length > 0 && <small>{complete && checks.length
             ? `${checks.filter(check => check.done).length} of ${checks.length} checks complete`
             : `${ready} of ${prompts.length} prompts ready`}</small>}
           {firstError >= 0 && !generation && <a href={'#prompt-' + (firstError + 1)}>Review step {firstError + 1}</a>}

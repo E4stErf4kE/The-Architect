@@ -4,7 +4,7 @@ import { hasDeploymentCommand, LOCAL_SCOPE } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
 import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
 import { parseAnswer, plan } from './format'
-import { generatePrompts, toggleCheck } from './generate'
+import { generateChecks, generatePrompts, toggleCheck } from './generate'
 import { PromptCard } from './Prompts'
 
 const blueprint = {
@@ -92,6 +92,7 @@ it.each(['vercel deploy', 'netlify deploy --prod', 'fly deploy', 'docker push re
 it.each(['docker compose up', 'Vercel deployment', 'npm run deploy', 'mysql -h localhost', 'SSH keys',
   'ssh localhost', 'ssh -p 2222 user@localhost', 'ssh user@127.0.0.1', 'ssh root@[::1]', 'ssh ::1',
   'Certbot is optional', 'Install certbot', 'ssh -v localhost', 'ssh to a remote host',
+  'ssh -V', 'ssh -T root@localhost', 'ssh user@pos.localhost', 'ssh -i ./key user@127.0.0.1',
 ])('does not warn about %s', text => {
   expect(hasDeploymentCommand(text)).toBe(false)
 })
@@ -122,21 +123,82 @@ it('opens Prompts immediately, plans once, then writes in order with scoped cont
   expect(state().prompts.map(step => step.result?.prompt)).toEqual(steps.map(step => step.goal + '. Commit and stop.'))
 })
 
-it('keeps a bad answer isolated and regenerates only that step, preserving other results and ticks', async () => {
+it('saves a prompt without a separator, finishes the plan and only requests checks on demand', async () => {
+  update({ prompts: steps })
+  const prompt = 'Set up MySQL on localhost. Commit and stop.'
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(completion(answer('Setup')))
+    .mockResolvedValueOnce(completion(prompt))
+    .mockResolvedValueOnce(completion(answer('README')))
+    .mockResolvedValueOnce(completion(checks))
+  vi.stubGlobal('fetch', fetch)
+  await generatePrompts()
+  await generatePrompts()
+  expect(fetch).toHaveBeenCalledTimes(3)
+  toggleCheck(0, 1)
+  const [first, middle, last] = state().prompts
+  expect(middle.result).toEqual({ prompt, checks: [] })
+  const html = renderToStaticMarkup(<PromptCard step={middle} index={1}/>)
+  expect(html).toContain('<pre>' + prompt + '</pre>')
+  expect(html).toContain('Generate checks')
+  expect(html).not.toMatch(/role="alert"|How to check/)
+  expect(promptsMarkdown([middle])).toContain(prompt)
+  expect(promptsMarkdown([middle])).not.toContain('How to check')
+
+  await generateChecks(1)
+  await generateChecks(1)
+  expect(fetch).toHaveBeenCalledTimes(4)
+  const [system, user] = JSON.parse(fetch.mock.calls[3][1].body).messages
+  expect(system.content).toMatch(/^Return only 3 to 7 manual checks/)
+  expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
+  expect(JSON.parse(user.content)).toEqual({ prompt, description: blueprint.description })
+  expect(state().prompts[0]).toBe(first)
+  expect(state().prompts[2]).toBe(last)
+  expect(state().prompts[1].result).toEqual(parseAnswer(answer(prompt)))
+  expect(renderToStaticMarkup(<PromptCard step={state().prompts[1]} index={1}/>)).not.toContain('Generate checks')
+})
+
+it('keeps the prompt after failed and cancelled checks requests and lets the user try again', async () => {
+  const result = parseAnswer('Keep this prompt.')
+  update({ prompts: [{ ...steps[0], result }] })
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(completion('Only one line'))
+    .mockImplementationOnce((_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason))
+    }))
+    .mockResolvedValueOnce(completion(checks))
+  vi.stubGlobal('fetch', fetch)
+  await generateChecks(0)
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(state().prompts[0].error).toContain('Generate checks')
+  expect(state().prompts[0].result).toBe(result)
+  const pending = generateChecks(0)
+  await generateChecks(0)
+  state().generation!.controller.abort()
+  await pending
+  expect(state().busy).toBe('')
+  expect(state().prompts[0].result).toBe(result)
+  await generateChecks(0)
+  expect(state().prompts[0].error).toBeUndefined()
+  expect(state().prompts[0].result).toEqual(parseAnswer(answer(result.prompt)))
+  expect(fetch).toHaveBeenCalledTimes(3)
+})
+
+it('keeps an empty response isolated and regenerates only that step, preserving other results and ticks', async () => {
   update({ prompts: steps })
   const fetch = vi.fn()
     .mockResolvedValueOnce(completion(answer('Setup')))
-    .mockResolvedValueOnce(completion('Missing separator'))
+    .mockResolvedValueOnce(completion(answer('')))
     .mockResolvedValueOnce(completion(answer('README')))
     .mockResolvedValueOnce(completion(answer('Editor')))
-    .mockResolvedValueOnce(completion('Bad replacement'))
+    .mockResolvedValueOnce(completion(answer('')))
     .mockResolvedValueOnce(completion(answer('New setup')))
   vi.stubGlobal('fetch', fetch)
   await generatePrompts()
   toggleCheck(0, 1)
   const [first, failed, last] = state().prompts
   expect(failed.result).toBeUndefined()
-  expect(renderToStaticMarkup(<PromptCard step={failed} index={1}/>)).toMatch(/Regenerate.*===CHECKS===/)
+  expect(renderToStaticMarkup(<PromptCard step={failed} index={1}/>)).toMatch(/Regenerate.*empty prompt/)
   await generatePrompts(1)
   expect(state().prompts[1].result?.prompt).toBe('Editor')
   expect(state().prompts[2]).toBe(last)
@@ -223,10 +285,10 @@ it('preserves local addresses, flags and the scope instruction about future read
   expect(result.checks.map(check => check.text)).toEqual([lines[0], lines[1], 'Open Notes and see a list.'])
 })
 
-it.each(['No checks', 'Inline ===CHECKS===\na\nb\nc', answer(''), answer('Two') + '\n===CHECKS===',
-  'Task\n===CHECKS===\na\nb', answer('Too many') + '\na\nb\nc\nd\ne',
-])('rejects incomplete output %#', content => {
-  expect(() => parseAnswer(content)).toThrow()
+it.each(['No checks', 'Inline ===CHECKS===\na\nb\nc', answer('Two') + '\n===CHECKS===',
+  'Task\n===CHECKS===\na\nb', answer('Too many') + '\na\nb\nc\nd\ne', 'Empty\n===CHECKS===\n',
+])('keeps the prompt when the checklist is missing or malformed %#', content => {
+  expect(parseAnswer(content)).toEqual({ prompt: content.split('\n===CHECKS===')[0], checks: [] })
 })
 
 it('preserves prompt formatting as inert text inside the exported Markdown fence', () => {

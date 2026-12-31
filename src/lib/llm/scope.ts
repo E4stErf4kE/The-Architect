@@ -3,8 +3,9 @@ export const LOCAL_SCOPE = "Scope: the project runs on the user's own machine. E
 // Advisory only. Look for command syntax, never general hosting or server vocabulary.
 const deployCommand = /(?<![\w-])(?:(?:vercel|netlify|fly)[ \t]+deploy|docker[ \t]+push)(?![\w-])/i
 const certbot = /(?:^|[$`;&|:]|\b(?:run|sudo)\b)[ \t]*certbot(?=[ \t]*(?:$|[.`;&|])|[ \t]+(?:-|run\b|certonly\b|renew\b))/im
-const ssh = /\bssh[ \t]+(?:-(?:[pilFJoLDR][ \t]+\S+|[46AfNqv]+)[ \t]+)*(?:([\w.-]+)@)?(\[[\da-f:]+\]|[\da-f]*:[\da-f:]+|[\w-]+(?:\.[\w-]+)*)/gi
-const loopback = /^(?:localhost|127(?:\.\d+){1,3}|0\.0\.0\.0|\[?::1\]?)$/i
+// Skip common options before matching [user@]host. An option alone is never a destination.
+const ssh = /\bssh[ \t]+(?:-(?:[pilFJoLDR][ \t]+\S+|[46AaCfNqvTt]+)[ \t]+)*(?:([\w.-]+)@)?(\[[\da-fA-F:]+\]|[\w:][\w:-]*(?:\.[\w-]+)*)/g
+const loopback = /^(?:(?:[\w.-]+\.)?localhost|127(?:\.\d+){1,3}|0\.0\.0\.0|\[?::1\]?)$/i
 
 export function hasDeploymentCommand(text: string) {
   if (deployCommand.test(text) || certbot.test(text)) return true
