@@ -78,6 +78,13 @@
     width: anchor-size(width);
     margin-block: 7px;
   }
+  @media (forced-colors: none) {
+    select::picker(select) {
+      scrollbar-width: thin;
+      scrollbar-color: var(--muted) transparent;
+    }
+    select:not(:has(option:hover))::picker(select):hover { scrollbar-color: var(--accent) transparent }
+  }
   select option { @apply dropdown-choice }
   select option::checkmark { display: none }
 }
@@ -102,6 +109,10 @@
   z-index: 1;
 }
 #model-list [role=option] { @apply dropdown-choice }
+@media (forced-colors: none) {
+  #model-list::-webkit-scrollbar-track { margin-block: 5px }
+  #model-list::-webkit-scrollbar-thumb { min-height: 36px }
+}
 @supports (position-area: block-end) {
   #model-list {
     position: fixed;

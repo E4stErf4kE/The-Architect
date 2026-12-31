@@ -44,7 +44,7 @@
 }
 
 @media (forced-colors: none) {
-  :where(.dark, .dark *) {
+  :where(.dark, .dark *, #model-list) {
     @supports not selector(::-webkit-scrollbar) {
       scrollbar-width: thin;
       scrollbar-color: var(--muted) transparent;
