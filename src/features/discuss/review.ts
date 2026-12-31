@@ -20,7 +20,7 @@ ${JSON.stringify(blueprint)}
 ${LOCAL_SCOPE}`
 }
 
-export async function review(base: Blueprint, history: DiscussionMessage[], idea: string) {
+export async function review(base: Blueprint, history: DiscussionMessage[], idea: string, signal?: AbortSignal) {
   const messages: Message[] = [{ role: 'system', content: reviewerPrompt(base) }]
   if (!history.length) {
     messages.push({
@@ -36,7 +36,7 @@ export async function review(base: Blueprint, history: DiscussionMessage[], idea
     const status = entry.decision ?? (entry.base === base ? 'pending' : 'outdated')
     messages.push({ role: 'assistant', content: entry.reply + (entry.proposal ? '\n[Proposal ' + status + ']' : '') })
   }
-  const result = await chatJSON(messages, critique, { historyLimit: 10 })
+  const result = await chatJSON(messages, critique, { historyLimit: 10, signal })
   const response: Review = { role: 'assistant', base, ...result }
   if (JSON.stringify(response.proposal) === JSON.stringify(base)) response.proposal = null
   return { messages: [...history, response] }

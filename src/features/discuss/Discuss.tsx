@@ -4,6 +4,7 @@ import { generatePrompts } from '../prompts/generate'
 import { run, useProject } from '../../store'
 import { CompactBlueprint } from '../blueprint/BlueprintCard'
 import { Changes } from './Changes'
+import { ConnectionError } from '../settings/ChatGPT'
 import { decide, review, type Review } from './review'
 import './discuss.css'
 
@@ -62,8 +63,8 @@ export function Discuss() {
     const content = draft.trim()
     if (!content || !selected || busy) return
     setPending(content)
-    await run('Reviewing…', async () => {
-      const result = await review(selected, [...messages, { role: 'user', content }], idea)
+    await run('Reviewing…', async signal => {
+      const result = await review(selected, [...messages, { role: 'user', content }], idea, signal)
       setDraft('')
       return result
     })
@@ -100,9 +101,9 @@ export function Discuss() {
         {pending && <div className="user"><strong>You</strong>{pending}</div>}
         {busy && <p role="status">{busy}</p>}
       </div>
-      {error && <div role="alert">{error}</div>}
+      {error && <ConnectionError message={error}/>}
       {!messages.length && !busy && <button type="button" className="secondary retry"
-        onClick={() => run('Reviewing blueprint…', () => review(selected, [], idea))}>Retry review</button>}
+        onClick={() => run('Reviewing blueprint…', signal => review(selected, [], idea, signal))}>Retry review</button>}
       <form className="composer" onSubmit={event => { event.preventDefault(); send() }}>
         <label htmlFor="feedback" className="sr-only">Your feedback</label>
         <textarea ref={input} id="feedback" rows={2} maxLength={8000} value={pending ? '' : draft}

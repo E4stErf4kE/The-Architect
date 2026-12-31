@@ -1,13 +1,22 @@
 import { z } from '../zod'
 import { useProject } from '../../store'
-import { complete, containsKey, deadline, RouterError, type ChatConnection, type Message } from './router'
+import { complete as routerChat, containsKey, deadline, RouterError, type ChatConnection, type Message } from './router'
+import { planChat, type Plan } from './chatgpt'
 
 export { defaultUrl, endpoint, models, RouterError, type Connection, type Message } from './router'
 
-type ChatOptions = { connection?: ChatConnection, signal?: AbortSignal }
+type Settings = ChatConnection & { chatgpt?: Plan }
+type ChatOptions = { connection?: Settings, signal?: AbortSignal }
+
+function provider(connection: Settings, signal?: AbortSignal) {
+  const plan = connection.chatgpt
+  if (plan) return (messages: readonly Message[]) => planChat(plan, messages, signal)
+  const limit = deadline(signal)
+  return (messages: readonly Message[]) => routerChat(connection, messages, limit)
+}
 
 export function chat(messages: readonly Message[], { connection = useProject.getState(), signal }: ChatOptions = {}) {
-  return complete(connection, messages, deadline(signal))
+  return provider(connection, signal)(messages)
 }
 
 function validate<T>(content: string, schema: z.ZodType<T>) {
@@ -29,21 +38,21 @@ export async function chatJSON<T>(
   schema: z.ZodType<T>,
   { connection = useProject.getState(), signal, historyLimit }: ChatOptions & { historyLimit?: number } = {},
 ): Promise<T> {
-  // Both attempts use the original settings and share the same time limit.
-  const limit = deadline(signal)
+  // Keep the selected provider and model fixed through a possible JSON correction.
+  const complete = provider(connection, signal)
   let conversation = messages
   for (let attempt = 0; attempt < 2; attempt++) {
     // Keep the system prompt and count repair messages against the same history limit.
     const request = historyLimit && conversation.length > historyLimit
       ? [...conversation.filter(m => m.role === 'system'), ...conversation.filter(m => m.role !== 'system').slice(-historyLimit)]
       : conversation
-    const content = await complete(connection, request, limit)
+    const content = await complete(request)
     const result = validate(content, schema)
     if (result.success) {
       if (containsKey(JSON.stringify(result.data) ?? '', connection.key)) break
       return result.data
     }
-    if (result.error.includes(connection.key)) break
+    if (containsKey(result.error, connection.key)) break
     conversation = [
       ...messages,
       { role: 'assistant', content },

@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from 'react'
 import { hasDeploymentCommand } from '../../lib/llm/scope'
 import { useProject } from '../../store'
+import { ConnectionError } from '../settings/ChatGPT'
 import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
 import type { PromptStep } from './format'
 import { generateChecks, generatePrompts, toggleCheck } from './generate'
@@ -53,7 +54,7 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
       </div>
     </div>
     {!result && <p>{goal}</p>}
-    {error && !writing && <div role="alert">{error}{result && ' Your previous prompt is still available.'}</div>}
+    {error && !writing && <ConnectionError message={error} previous={!!result}/>}
     {result && <>
       <pre>{result.prompt}</pre>
       {hasDeploymentCommand(result.prompt) && <small className="scope-warning" role="note">
@@ -110,7 +111,7 @@ export function Prompts() {
           ? <button type="button" className="secondary" onClick={() => generation.controller.abort()}>Cancel</button>
           : !complete && <button type="button" className="primary" onClick={() => generatePrompts()}>Resume</button>}
       </div>
-      {error && <div role="alert">{error}</div>}
+      {error && <ConnectionError message={error}/>}
       {!!prompts.length && <progress aria-label="Prompts ready" value={ready} max={prompts.length}/>}
     </div>
     {prompts.map((step, i) => <PromptCard key={i} step={step} index={i}/>)}

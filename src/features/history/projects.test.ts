@@ -86,3 +86,12 @@ it('does not save a key embedded in user text', () => {
   expect(saveProject).not.toHaveBeenCalled()
   expect(useProject.getState().storageError).toContain('Remove')
 })
+
+it('saves a ChatGPT draft and project without account or connection details', () => {
+  update({ key: '', chatgpt: { id: 'local', label: 'account', slug: 'slug', display_name: 'Display' } })
+  update({ idea: 'Notes' })
+  expect(drafts.put).toHaveBeenCalledWith({ id: 'current', idea: 'Notes' })
+  update(project)
+  expect(saveProject).toHaveBeenCalledOnce()
+  expect(vi.mocked(saveProject).mock.calls[0][0]).not.toHaveProperty('chatgpt')
+})

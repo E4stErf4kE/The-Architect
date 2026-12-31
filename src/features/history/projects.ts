@@ -1,6 +1,6 @@
 import { drafts, projects, saveProject, type SavedProject } from '../../lib/db'
 import { containsKey } from '../../lib/llm/router'
-import { blankProject, update, useProject, type Project } from '../../store'
+import { blankProject, connected, update, useProject, type Project } from '../../store'
 
 // Use an explicit field list in both directions. Keep the entire review graph in one
 // structured clone so shared references used by Apply, Undo and Continue survive.
@@ -11,6 +11,12 @@ export function projectData(data: Project): Project {
 
 export function openProject(project: SavedProject) {
   return { ...projectData(project), projectId: project.id, step: project.step, error: '', storageError: '' }
+}
+
+// Switching providers should preserve even the blueprints that haven't been chosen yet.
+export function resumeWorkspace() {
+  const state = useProject.getState()
+  return connected(state) ? { step: state.prompts.length ? 3 : state.selected ? 2 : 1 } : restoreWorkspace()
 }
 
 export async function restoreWorkspace() {
@@ -27,7 +33,7 @@ export async function restoreWorkspace() {
 export function watchProjects() {
   return useProject.subscribe((state, previous) => {
     // Unlock restores a snapshot. Locking and changing connection fields never write project data.
-    if (!state.key || !previous.key) return
+    if (!connected(state) || !connected(previous)) return
     const { projectId, step, idea, key } = state
     let write: Promise<unknown>
     if (projectId && state.selected) {
@@ -41,7 +47,7 @@ export function watchProjects() {
       }
       write = saveProject({ ...data, id: projectId, updatedAt: Date.now(), step: step === 3 ? 3 : 2 })
     } else {
-      if ((!previous.projectId && previous.idea === idea) || idea.includes(key)) return
+      if ((!previous.projectId && previous.idea === idea) || containsKey(idea, key)) return
       write = drafts.put({ id: 'current', idea })
     }
     write.then(() => {

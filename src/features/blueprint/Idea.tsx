@@ -4,6 +4,7 @@ import { downstream, run, update, useProject } from '../../store'
 import { blueprintMessages } from './prompt'
 import { BlueprintCard } from './BlueprintCard'
 import { PlanDrawing } from './PlanDrawing'
+import { ConnectionError } from '../settings/ChatGPT'
 import './idea.css'
 
 const levels = ['', 'Beginner', 'Intermediate', 'Advanced']
@@ -14,7 +15,7 @@ function edit(changes: { idea: string } | { level: string } | { targetSkills: st
 }
 
 export function Idea() {
-  const { idea, level, targetSkills, blueprintCount, model, key, options, busy, error } = useProject()
+  const { idea, level, targetSkills, blueprintCount, model, chatgpt, key, options, busy, error } = useProject()
   const results = useRef<HTMLHeadingElement>(null)
   const skills = targetSkills.split(',').map(skill => skill.trim()).filter(Boolean)
 
@@ -31,9 +32,9 @@ export function Idea() {
         <form onSubmit={event => {
           event.preventDefault()
           if (!idea.trim()) return
-          run('Designing blueprints…', async () => {
+          run('Designing blueprints…', async signal => {
             const messages = blueprintMessages(idea, level, skills, blueprintCount)
-            const data = await chatJSON(messages, proposalsFor(blueprintCount))
+            const data = await chatJSON(messages, proposalsFor(blueprintCount), { signal })
             return { options: data.blueprints, ...downstream }
           })
         }}>
@@ -98,13 +99,13 @@ export function Idea() {
           <button className="primary w-full" disabled={!idea.trim()} aria-live="polite">
             {busy || (options.length ? 'Regenerate blueprints' : 'Generate blueprints')}
           </button>
-          <small className="idea-model">Model · {model}
+          <small className="idea-model">Model · {chatgpt?.display_name ?? model}
             <button type="button" onClick={() => update({ step: 0, error: '' })}>Change</button>
           </small>
         </form>
         <PlanDrawing/>
       </div>
-      {error && <div role="alert">{error}</div>}
+      {error && <ConnectionError message={error}/>}
     </div>
     {options.length > 0 && <>
       <h2 ref={results} tabIndex={-1}>Choose a blueprint</h2>

@@ -1,6 +1,7 @@
 ﻿import { create } from 'zustand'
 import { defaultUrl, RouterError } from './lib/llm/router'
 import type { Blueprint, BlueprintCount } from './lib/llm'
+import type { Plan } from './lib/llm/chatgpt'
 import type { DiscussionMessage } from './features/discuss/review'
 import type { PromptStep } from './features/prompts/format'
 
@@ -21,6 +22,8 @@ type State = Project & {
   url: string
   key: string
   model: string
+  chatgpt?: Plan
+  request?: AbortController
   generation?: { controller: AbortController, index?: number }
   busy: string
   error: string
@@ -34,22 +37,29 @@ export const useProject = create<State>(() => ({
 }))
 export const update = useProject.setState
 
+export function connected(state: State) {
+  return !!(state.key || state.chatgpt)
+}
+
 export function lock() {
-  update({ step: 0, key: '', error: '' })
+  update({ step: 0, key: '', chatgpt: undefined, error: '' })
 }
 
 export async function run(
   busy: string,
-  action: () => Promise<Partial<State>>,
-  failure = 'Could not reach 9router. Check that it is running at the configured URL and try again.',
+  action: (signal: AbortSignal) => Promise<Partial<State>>,
+  failure = 'Could not complete this request. Check the connection in Settings.',
 ) {
-  if (useProject.getState().busy) return
-  update({ busy, error: '' })
+  const { step, busy: pending } = useProject.getState()
+  if (pending) return
+  const controller = new AbortController()
+  update({ busy, error: '', request: step === 1 || step === 2 ? controller : undefined })
   try {
-    update(await action())
+    const result = await action(controller.signal)
+    if (!controller.signal.aborted) update(result)
   } catch (error) {
-    update({ error: error instanceof RouterError ? error.message : failure })
+    if (!controller.signal.aborted) update({ error: error instanceof RouterError ? error.message : failure })
   } finally {
-    update({ busy: '' })
+    update({ busy: '', request: undefined })
   }
 }

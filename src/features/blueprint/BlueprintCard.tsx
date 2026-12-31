@@ -22,7 +22,7 @@ export function BlueprintCard({ blueprint, number }: { blueprint: Blueprint, num
     update({ step: 2, error: '', ...(!current && { ...downstream, projectId: crypto.randomUUID(), selected: blueprint }) })
     window.scrollTo(0, 0)
     if (resume) return
-    run('Reviewing blueprint…', () => review(blueprint, [], idea))
+    run('Reviewing blueprint…', signal => review(blueprint, [], idea, signal))
   }
 
   return <CompactBlueprint blueprint={blueprint} id={id}>

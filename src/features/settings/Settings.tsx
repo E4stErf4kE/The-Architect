@@ -3,14 +3,31 @@ import { decryptKey, encryptKey } from '../../lib/crypto/key'
 import { deleteSettings, readSettings, saveSettings, updateSettings, type SavedSettings } from '../../lib/db'
 import { chat, defaultUrl, endpoint, RouterError } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
-import { restoreWorkspace } from '../history/projects'
+import { resumeWorkspace } from '../history/projects'
 import { Drawing } from './Drawing'
 import { ModelPicker } from './ModelPicker'
+import { ChatGPT } from './ChatGPT'
 
 export function Settings() {
-  const unlocked = useProject(state => !!state.key)
+  const { key, chatgpt } = useProject()
+  const [callback, setCallback] = useState(() => new URLSearchParams(location.hash.slice(1)))
+  const [provider, setProvider] = useState(chatgpt || callback.has('chatgpt') ? 'ChatGPT' : '9router')
+  useEffect(() => {
+    if (callback.has('chatgpt')) history.replaceState(null, '', location.pathname)
+  }, [callback])
   return <div className="settings">
-    {unlocked ? <ConnectionForm/> : <LoadSettings/>}
+    <section>
+      <p className="eyebrow">Step 01 / 04</p>
+      <div role="group" aria-label="AI provider" className="providers">
+        {['9router', 'ChatGPT'].map(name => <button type="button" key={name} aria-pressed={provider === name}
+          onClick={() => {
+            setCallback(new URLSearchParams())
+            setProvider(name)
+            update({ error: '' })
+          }}>{name}</button>)}
+      </div>
+      {provider === 'ChatGPT' ? <ChatGPT callback={callback}/> : key ? <ConnectionForm/> : <LoadSettings/>}
+    </section>
     <Drawing/>
   </div>
 }
@@ -37,10 +54,9 @@ function LoadSettings() {
     event.preventDefault()
     run('Unlocking…', async () => {
       const key = await decryptKey(saved, passphrase.current!.value)
-      return { key, url: endpoint.parse(saved.url), model: saved.model, ...await restoreWorkspace() }
+      return { key, chatgpt: undefined, url: endpoint.parse(saved.url), model: saved.model, ...await resumeWorkspace() }
     }, 'Could not unlock the key. Check your passphrase and try again.')
   }}>
-    <p className="eyebrow">Step 01 / 04</p>
     <h1>Unlock your API key</h1>
     <p>Enter your passphrase to use the 9router key saved in this browser.</p>
     <label htmlFor="passphrase">Passphrase</label>
@@ -59,7 +75,8 @@ function DeleteKey({ onDelete }: { onDelete?: () => void }) {
     run('Deleting…', async () => {
       await deleteSettings()
       onDelete?.()
-      return { key: '', url: defaultUrl, model: '', options: [], ...downstream }
+      const reset = useProject.getState().chatgpt ? {} : { options: [], ...downstream }
+      return { key: '', url: defaultUrl, model: '', ...reset }
     }, 'Could not delete the saved key. Please try again.')
   }}>Delete key</button>
 }
@@ -122,13 +139,11 @@ function ConnectionForm() {
       } else {
         await saveSettings({ ...settings, ...await encryptKey(key, phrase) })
       }
-      if (!project.key) return { ...settings, key, ...await restoreWorkspace() }
-      return { ...settings, step: project.prompts.length ? 3 : project.selected ? 2 : 1 }
+      return { ...settings, key, chatgpt: undefined, ...await resumeWorkspace() }
     }, 'Could not save settings. Check that this browser allows local storage and try again.')
   }
 
   return <form autoComplete="off" onSubmit={event => { event.preventDefault(); save() }}>
-    <p className="eyebrow">Step 01 / 04</p>
     <h1>{project.key ? 'Connection settings' : 'Connect to 9router'}</h1>
     <label htmlFor="url">9router base URL</label>
     <input id="url" required type="url" spellCheck={false} value={url} onChange={e => setUrl(e.target.value)}/>

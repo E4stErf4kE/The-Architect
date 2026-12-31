@@ -97,6 +97,18 @@ nav [aria-current] span { color: var(--on-accent); background: var(--accent); bo
 .panel { border: 1px solid var(--border); border-radius: 18px; overflow: hidden; background: var(--surface); min-width: 0 }
 :root:not(.dark) .panel { box-shadow: 0 10px 32px #23395809, 0 2px 4px #23395805 }
 .settings { display: grid; grid-template-columns: 55% 45% }
+.settings section :is(form, section) { padding: 0 }
+.providers { display: flex; gap: 4px; padding: 4px; margin: 14px 0 22px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px }
+.providers button { flex: 1; padding: 9px; color: var(--muted); font-size: 14px; font-weight: 600; border-radius: 8px }
+.providers button[aria-pressed=true] { background: var(--raised); color: var(--link); box-shadow: 0 1px 4px #0d203420 }
+.siwc { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 24px; width: 100%; padding: 13px; font-weight: 600; background: light-dark(black, white); color: light-dark(white, black); border-radius: 24px }
+.usage { color: var(--link); font-size: 14px; text-underline-offset: 3px; text-decoration: underline; font-weight: 600 }
+.plan-status, .cancel-request { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin: -12px 0 20px; overflow-wrap: anywhere }
+.cancel-request { position: sticky; top: 8px; z-index: 2; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px }
+.cancel-request button { margin: 0; padding: 6px 12px }
+.welcome { margin: auto; padding: 28px; width: min(440px, 92vw); color: var(--text) }
+.welcome::backdrop { background: #07152380 }
+.welcome h2 { margin: 0 0 12px }
 .lock, .key-actions, .field-heading { display: flex; align-items: center; gap: 8px }
 .lock, .theme-toggle { border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; color: var(--text); font-weight: 600 }
 .theme-toggle { display: grid; place-items: center; padding: 0; width: 36px; height: 36px }
