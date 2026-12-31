@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { generatePrompts } from '../prompts/generate'
 import { run, useProject } from '../../store'
 import { CompactBlueprint } from '../blueprint/BlueprintCard'
@@ -23,7 +24,7 @@ export const ReviewMessage = memo(function ReviewMessage({ entry, current }: { e
       <span className={'verdict ' + verdict}>{verdicts[verdict]}</span>
     </div>
     <div className="review-text">
-      <Markdown skipHtml disallowedElements={['img']} components={{
+      <Markdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={['img']} components={{
         // Markdown clears unsafe URLs. An empty href would still reload the page.
         a: ({ href, title, children }) => href ? <a href={href} title={title}>{children}</a> : children,
       }}>{reply}</Markdown>
