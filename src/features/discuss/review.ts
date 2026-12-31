@@ -11,6 +11,7 @@ function reviewerPrompt(blueprint: Blueprint) {
 
 Reply JSON shape:
 {"reply":"Markdown text","verdict":"agree","impact":"Short summary of the effect","proposal":null}
+Format reply as GitHub-flavored Markdown. Use a table only to compare several items on the same attributes, with at most 4 columns, one row per line and a blank line before and after. Never draw tables with other characters.
 Use exactly one verdict: "agree", "caution" or "alternative". Keep impact under 200 characters.
 For a change, replace null with a complete object matching the blueprint below, including every field.
 
