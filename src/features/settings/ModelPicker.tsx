@@ -20,25 +20,27 @@ export function ModelPicker({ connection, value, onChange }: Props) {
   const [active, setActive] = useState(-1)
   const [limit, setLimit] = useState(pageSize)
   const matches = query ? choices.filter(id => id.toLowerCase().includes(query)) : choices
-  const expanded = open && choices.length > 0
+  const canLoad = !loading && !!connection.key && !!connection.url
 
   useEffect(() => {
     setChoices([])
+    setOpen(false)
     setError('')
     setLoading(false)
     return () => request.current?.abort()
   }, [connection.url, connection.key])
 
   useEffect(() => {
-    if (expanded && active >= 0) {
+    if (open && active >= 0) {
       document.getElementById('model-' + active)?.scrollIntoView({ block: 'nearest' })
     }
-  }, [expanded, active])
+  }, [open, active])
 
-  function show(text = '') {
-    setQuery(text.trim().toLowerCase())
-    setActive(-1)
-    setLimit(pageSize)
+  function show(list = choices, text?: string) {
+    const selected = text === undefined ? list.indexOf(value) : -1
+    setQuery(text?.trim().toLowerCase() ?? '')
+    setActive(selected)
+    setLimit(Math.max(pageSize, selected + 1))
     setOpen(true)
   }
 
@@ -52,7 +54,7 @@ export function ModelPicker({ connection, value, onChange }: Props) {
       if (controller.signal.aborted) return
       setChoices(list)
       input.current?.focus()
-      show()
+      show(list)
     } catch (err) {
       if (!controller.signal.aborted) {
         setError(err instanceof RouterError ? err.message : 'Could not load models. Check the local URL or type a model ID.')
@@ -67,44 +69,65 @@ export function ModelPicker({ connection, value, onChange }: Props) {
     setOpen(false)
   }
 
+  function emptyMessage() {
+    if (choices.length) return 'No matches. You can use the typed ID.'
+    if (loading) return 'Loading models…'
+    if (!connection.url) return 'Enter a valid local URL to load models.'
+    if (!connection.key) return 'Enter your API key to load models.'
+    return 'Click “Load models” to see available IDs.'
+  }
+
   return <>
     <div className="field-heading">
       <label htmlFor="model">Model</label>
-      <button type="button" disabled={loading || !connection.key || !connection.url} onClick={load}>
+      <button type="button" disabled={!canLoad} onClick={load}>
         {loading ? 'Loading…' : choices.length ? 'Reload models' : 'Load models'}
       </button>
     </div>
     <div className="relative">
       <input id="model" ref={input} required maxLength={200} autoComplete="off" spellCheck={false}
-        role="combobox" aria-autocomplete="list" aria-controls={expanded ? 'model-list' : undefined}
-        aria-expanded={expanded} aria-activedescendant={expanded && active >= 0 ? 'model-' + active : undefined}
+        role="combobox" aria-autocomplete="list" aria-controls={open ? 'model-list' : undefined}
+        aria-expanded={open} aria-activedescendant={open && active >= 0 ? 'model-' + active : undefined}
         placeholder="Search or type a model ID" value={value}
-        onFocus={() => show()} onClick={() => { if (!expanded) show() }} onBlur={() => setOpen(false)}
-        onChange={e => { onChange(e.target.value); show(e.target.value) }}
+        onFocus={() => { if (choices.length) show() }}
+        onClick={() => { if (!open && choices.length) show() }}
+        onBlur={() => setOpen(false)}
+        onChange={e => {
+          onChange(e.target.value)
+          if (choices.length) show(choices, e.target.value)
+          else setOpen(false)
+        }}
         onKeyDown={e => {
           if (e.key === 'Escape') setOpen(false)
-          if (e.key === 'Enter' && expanded && active >= 0) {
+          if (e.key === 'Enter' && open && active >= 0) {
             e.preventDefault()
             choose(matches[active])
           }
-          if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && choices.length) {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
-            if (!expanded) return show()
+            if (!open) return show()
             const next = Math.min(matches.length - 1, Math.max(0, active + (e.key === 'ArrowDown' ? 1 : -1)))
             if (next >= limit) setLimit(limit + pageSize)
             setActive(next)
           }
         }}/>
-      {choices.length > 0 && <span className="chevron" aria-hidden="true"/>}
-      {expanded && <div id="model-list" role="listbox" aria-label="9router models" key={query}
+      <button type="button" className="model-toggle" tabIndex={-1}
+        aria-label={open ? 'Hide model list' : 'Show model list'} aria-expanded={open}
+        onMouseDown={e => e.preventDefault()} onClick={() => {
+          input.current?.focus()
+          if (open) setOpen(false)
+          else show()
+        }}/>
+      {open && <div id="model-list" role="listbox" tabIndex={-1} aria-label="9router models" key={query}
+        onMouseDown={e => e.preventDefault()}
         onScroll={e => {
           const el = e.currentTarget
           if (el.scrollTop + el.clientHeight >= el.scrollHeight - 30 && limit < matches.length) setLimit(limit + pageSize)
         }}>
         {matches.slice(0, limit).map((id, i) =>
-          <div key={id} id={'model-' + i} role="option" aria-selected={active === i}
-            onMouseDown={e => e.preventDefault()} onClick={() => choose(id)}>{id}</div>)}
-        {!matches.length && <small>No matches. You can use the typed ID.</small>}
+          <div key={id} id={'model-' + i} role="option" aria-selected={id === value}
+            data-active={active === i || undefined} onClick={() => choose(id)}>{id}</div>)}
+        {!matches.length && <small role="option" aria-disabled="true">{emptyMessage()}</small>}
       </div>}
     </div>
     {error && <small className="model-error" role="alert">{error}</small>}

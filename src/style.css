@@ -128,18 +128,6 @@ nav [aria-current] span { color: var(--on-accent); background: var(--accent); bo
 .settings .connection-result { display: block; margin-top: 10px; padding: 9px 12px; border-radius: 8px }
 .connection-result.success { color: light-dark(#106247, var(--text)); background: light-dark(#e0f7ed, var(--raised)) }
 #privacy { display: block; margin-top: 9px }
-#model { padding-right: 34px }
-.chevron { position: absolute; top: 38%; right: 18px; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none }
-#model-list {
-  position: absolute; bottom: calc(100% + 6px); width: 100%; z-index: 1;
-  max-height: min(210px, 32vh); overflow-y: auto; overscroll-behavior: contain;
-  background: var(--surface); border: 1px solid var(--control-line); border-radius: 8px; padding: 5px;
-  font-size: 14px; overflow-wrap: anywhere;
-}
-:root:not(.dark) #model-list { box-shadow: 0 6px 24px #17263821 }
-#model-list > * { display: block; padding: 9px 10px; border-radius: 5px }
-[role=option] { cursor: pointer }
-[role=option]:hover, [role=option][aria-selected=true] { background: var(--secondary) }
 .settings .model-error { display: block; padding: 8px; margin-top: 6px }
 form, section { padding: clamp(30px,4.2vw,58px); min-width: 0 }
 .eyebrow, .plate { font: 600 12px/1.5 Consolas, monospace; text-transform: uppercase; letter-spacing: 1.4px; color: var(--link) }

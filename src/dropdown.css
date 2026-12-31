@@ -1,3 +1,64 @@
+@utility dropdown-chevron {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  translate: 0 -2px;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: rotate 160ms ease, translate 160ms ease;
+  }
+}
+@utility dropdown-surface {
+  max-height: min(20rem, 46dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border: 1px solid var(--control-line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 10px 28px light-dark(#17263824, #0006), 0 2px 6px light-dark(#1726380a, #0003);
+  font-size: 14px;
+  line-height: 1.5;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: opacity 120ms ease-out;
+    @starting-style { opacity: 0 }
+  }
+}
+@utility dropdown-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  &:not([aria-disabled]) {
+    cursor: pointer;
+    &:hover { background: var(--secondary) }
+  }
+  &:focus-visible, &[data-active] { outline: 2px solid var(--focus); outline-offset: -2px }
+  &:checked, &[aria-selected=true] {
+    color: var(--link);
+    background: var(--highlight);
+    font-weight: 600;
+    &::after {
+      content: "";
+      flex: none;
+      width: 7px;
+      height: 12px;
+      margin: -3px 4px 0 auto;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      rotate: 45deg;
+    }
+  }
+}
+
 /* Keep the platform picker when the browser can't style the open menu. */
 @supports (appearance: base-select) and selector(::picker(select)) {
   select, select::picker(select) { appearance: base-select }
@@ -10,64 +71,49 @@
   select:enabled { cursor: pointer }
   select:enabled:hover { border-color: var(--muted) }
   select:enabled:open { border-color: var(--accent) }
-  select::picker-icon {
-    content: "";
-    width: 8px;
-    height: 8px;
-    flex: none;
-    margin: -3px 3px 0 auto;
-    border: solid var(--muted);
-    border-width: 0 2px 2px 0;
-    rotate: 45deg;
-  }
-  select:open::picker-icon { rotate: 225deg; border-color: var(--link); margin-top: 3px }
+  select::picker-icon { @apply dropdown-chevron; margin-inline: auto 3px }
+  select:open::picker-icon { rotate: 225deg; translate: 0 2px; border-color: var(--link) }
   select::picker(select) {
+    @apply dropdown-surface;
     width: anchor-size(width);
     margin-block: 7px;
-    max-height: min(20rem, 46dvh);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 5px;
-    border: 1px solid var(--control-line);
-    border-radius: 12px;
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: 0 10px 28px light-dark(#17263824, #0006), 0 2px 6px light-dark(#1726380a, #0003);
-    font-size: 14px;
-    line-height: 1.5;
   }
-  select option {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 9px 10px;
-    border-radius: 7px;
-    cursor: pointer;
-    white-space: normal;
-    overflow-wrap: anywhere;
+  select option { @apply dropdown-choice }
+  select option::checkmark { display: none }
+}
+
+#model { padding-right: 44px; anchor-name: --model }
+#model[aria-expanded=true] { border-color: var(--accent) }
+.model-toggle {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 44px;
+}
+.model-toggle::after { @apply dropdown-chevron }
+.model-toggle:hover::after { border-color: var(--link) }
+.model-toggle[aria-expanded=true]::after { rotate: 225deg; translate: 0 2px; border-color: var(--link) }
+#model-list {
+  @apply dropdown-surface;
+  position: absolute;
+  bottom: calc(100% + 7px);
+  width: 100%;
+  z-index: 1;
+}
+#model-list [role=option] { @apply dropdown-choice }
+@supports (position-area: block-end) {
+  #model-list {
+    position: fixed;
+    position-anchor: --model;
+    position-area: block-end;
+    position-try-fallbacks: flip-block;
+    position-try-order: most-block-size;
+    inset: auto;
+    margin-block: 7px;
+    width: anchor-size(width);
+    max-height: min(20rem, 46dvh, 100% - 14px);
   }
-  select option:hover { background: var(--secondary) }
-  select option:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
-  select option:checked {
-    color: var(--link);
-    background: var(--highlight);
-    font-weight: 600;
-  }
-  select option::checkmark {
-    content: "";
-    order: 1;
-    flex: none;
-    width: 7px;
-    height: 12px;
-    margin: -3px 4px 0 auto;
-    border: solid currentColor;
-    border-width: 0 2px 2px 0;
-    rotate: 45deg;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    select::picker-icon { transition: rotate 160ms ease, margin-top 160ms ease }
-    select::picker(select) { transition: opacity 120ms ease-out }
-    @starting-style { select:open::picker(select) { opacity: 0 } }
-  }
+  /* Keep Load models visible above the field when the hint fits below. */
+  #model-list:has([aria-disabled]) { position-try-order: normal; max-height: 46dvh }
 }
