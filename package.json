@@ -2,6 +2,7 @@
   "name": "the-architect",
   "version": "1.0.0",
   "scripts": {
+    "start": "npm run build && node server/start.ts",
     "test": "vitest run",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -11,7 +12,9 @@
   "private": true,
   "dependencies": {
     "dexie": "^4.4.7",
+    "jose": "^6.3.1",
     "mermaid": "^13.0.0",
+    "openai": "^7.83.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
@@ -20,6 +23,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
