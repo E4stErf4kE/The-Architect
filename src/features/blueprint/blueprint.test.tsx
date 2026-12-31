@@ -69,23 +69,17 @@ it('keeps the idea and optional preferences out of the system message', () => {
   ])
 })
 
-it('ends the blueprint request with local scope and repairs hosting references before showing results', async () => {
-  const response = (card: Blueprint) =>
-    Response.json({ choices: [{ message: { content: JSON.stringify({ blueprints: [card] }) } }] })
-  const fetch = vi.fn()
-    .mockResolvedValueOnce(response({ ...pos, techStack: [{ name: 'VPS', reason: 'Hosting' }] }))
-    .mockResolvedValueOnce(response(pos))
+it('shows a blueprint mentioning hosting without requesting a repair', async () => {
+  const card = { ...pos, techStack: [{ name: 'MySQL', reason: 'Hosted locally. Do not deploy.' }] }
+  const content = JSON.stringify({ blueprints: [card] })
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ choices: [{ message: { content } }] }))
   vi.stubGlobal('fetch', fetch)
   const result = await chatJSON(blueprintMessages('Aplikasi POS', '', [], 1), proposalsFor(1), {
     connection: { url: defaultUrl, key: 'fixture', model: 'demo' },
   })
-  expect(fetch).toHaveBeenCalledTimes(2)
-  for (const [, request] of fetch.mock.calls) {
-    const [system] = JSON.parse(request.body).messages
-    expect(system.role).toBe('system')
-    expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
-  }
-  expect(result.blueprints).toEqual([pos])
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(result.blueprints).toEqual([card])
+  expect(renderToStaticMarkup(<BlueprintDetails blueprint={result.blueprints[0]}/>)).toContain(card.techStack[0].reason)
 })
 
 it('keeps complete cards when one flowchart is broken, without requesting JSON repair', async () => {

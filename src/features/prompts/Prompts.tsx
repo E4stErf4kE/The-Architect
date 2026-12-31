@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState } from 'react'
+import { hasDeploymentCommand } from '../../lib/llm/scope'
 import { useProject } from '../../store'
 import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
 import type { PromptStep } from './format'
@@ -55,6 +56,9 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
     {error && !writing && <div role="alert">{error}{result && ' Your previous prompt is still available.'}</div>}
     {result && <>
       <pre>{result.prompt}</pre>
+      {hasDeploymentCommand(result.prompt) && <small className="scope-warning" role="note">
+        Review the deployment command in this prompt before using it.
+      </small>}
       <fieldset className="checks">
         <legend>How to check <small>{result.checks.filter(check => check.done).length} / {result.checks.length}</small></legend>
         {result.checks.map(({ text, done }, i) => <label key={i}>

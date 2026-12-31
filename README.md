@@ -50,7 +50,7 @@ Open the **Local** URL printed by Vite, usually [http://localhost:4173](http://l
 
 - If **Load models** works but **Test connection** fails, check the 9router key and the provider connection. Listing models can succeed even when chat requests fail.
 - If you see **Generation paused**, click **Resume**. The app skips completed prompts and retries missing ones. You can also pause with **Cancel** and resume later.
-- If the app flags a reply for hosting or deployment, wait for generation to pause. Use **Regenerate** to retry just that step. **PROMPTS.md** becomes available once every step passes validation. Replacing a finished prompt resets its checks.
+- A warning under a prompt flags a possible deployment command. Review it before using the prompt. The warning runs locally and never pauses generation or blocks downloads. **Regenerate** replaces one prompt and resets its checks.
 
 ## Screenshots
 

@@ -26,14 +26,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('validates the verdict, short impact and complete local blueprint or null', () => {
+it('validates the verdict, short impact and complete blueprint or null', () => {
   for (const verdict of ['agree', 'caution', 'alternative']) {
     expect(critique.safeParse({ ...alternative, verdict, proposal: null }).success).toBe(true)
   }
   expect(critique.parse(alternative).proposal).toEqual(audit)
   for (const invalid of [
     { reply: '  ' }, { verdict: 'yes' }, { impact: '' }, { impact: 'x'.repeat(201) },
-    { proposal: undefined }, { proposal: { name: 'Patch only' } }, { proposal: { ...pos, angle: 'Host on a VPS' } },
+    { proposal: undefined }, { proposal: { name: 'Patch only' } },
   ]) {
     expect(critique.safeParse({ ...alternative, ...invalid }).success).toBe(false)
   }
@@ -54,7 +54,19 @@ it('opens with a critical same-language review and ignores an unchanged proposal
   expect(messages).toEqual([{ ...alternative, proposal: null }])
 })
 
-it('sends the approved version and at most ten recent messages, even when repairing a hosting proposal', async () => {
+it('shows a review and proposal mentioning deployment without requesting a repair', async () => {
+  update({ key: 'test-connection', model: 'demo' })
+  const reply = 'Use MySQL on localhost. Do not deploy.'
+  const proposal = { ...pos, angle: 'Hosted locally' }
+  const fetch = vi.fn().mockResolvedValueOnce(completion({ ...alternative, reply, proposal }))
+  vi.stubGlobal('fetch', fetch)
+  const { messages } = await review(pos, [], 'Shop POS')
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(messages).toEqual([{ ...alternative, reply, proposal }])
+  expect(renderToStaticMarkup(<ReviewMessage entry={messages[0] as Review} current/>)).toContain(reply)
+})
+
+it('sends the approved version and at most ten recent messages, even when repairing a malformed proposal', async () => {
   update({ key: 'test-connection', model: 'demo' })
   const history: DiscussionMessage[] = Array.from({ length: 13 }, (_, i) => i % 2
     ? { ...alternative, reply: 'review ' + i, decision: 'applied' }
@@ -62,7 +74,7 @@ it('sends the approved version and at most ten recent messages, even when repair
   history.push({ role: 'user', content: 'Deploy it to a VPS' })
   const declined = { reply: 'Deployment is outside the scope of The Architect.', verdict: 'caution', impact: 'No change.', proposal: null }
   const fetch = vi.fn()
-    .mockResolvedValueOnce(completion({ ...declined, proposal: { ...pos, mvpFeatures: ['Deploy to a VPS'] } }))
+    .mockResolvedValueOnce(completion({ ...declined, proposal: { name: 'Missing fields' } }))
     .mockResolvedValueOnce(completion(declined))
   vi.stubGlobal('fetch', fetch)
   const result = await review(audit, history, 'Shop POS')

@@ -1,7 +1,6 @@
 import { z } from '../zod'
 import { useProject } from '../../store'
 import { complete, containsKey, deadline, RouterError, type ChatConnection, type Message } from './router'
-import { hosting } from './scope'
 
 export { defaultUrl, endpoint, models, RouterError, type Connection, type Message } from './router'
 
@@ -56,7 +55,6 @@ export async function chatJSON<T>(
 
 const line = z.string().trim().min(1).max(200)
 const paragraph = z.string().trim().min(1).max(12000)
-// Send explicit scope violations through the same repair pass as malformed fields.
 const blueprint = z.object({
   name: line,
   description: paragraph,
@@ -73,7 +71,7 @@ const blueprint = z.object({
     entity: line,
     fields: z.array(line).min(1).max(100),
   })).min(1).max(30),
-}).refine(value => !hosting.test(JSON.stringify(value)), 'Remove deployment and hosting references from all fields. Use only local tools.')
+})
 export type Blueprint = z.infer<typeof blueprint>
 export const blueprintCounts = ['Auto', 1, 2, 3, 4, 5] as const
 export type BlueprintCount = typeof blueprintCounts[number]

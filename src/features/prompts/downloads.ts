@@ -21,10 +21,13 @@ function literal(text: string) {
 export function promptsMarkdown(prompts: PromptStep[]) {
   return prompts.map(({ title, result }, index) => {
     if (!result) throw new Error('Finish all prompts before exporting.')
+    // Keep even a prompt containing its own Markdown fences inside the text block.
+    const longest = (result.prompt.match(/`+/g) ?? []).reduce((size, run) => Math.max(size, run.length), 2)
+    const fence = '`'.repeat(longest + 1)
     const checks = result.checks.map(({ text, done }) => '- [' + (done ? 'x' : ' ') + '] ' + literal(text))
     return [
       '## ' + (index + 1) + '. ' + literal(title), '',
-      '```text', result.prompt, '```', '',
+      fence + 'text', result.prompt, fence, '',
       '### How to check', '', ...checks, '',
     ].join('\n')
   }).join('\n')

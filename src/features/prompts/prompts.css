@@ -30,6 +30,7 @@
   white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; font: 14px/1.65 Consolas, monospace;
   padding: clamp(14px, 2vw, 20px); border-radius: 10px; background: var(--page); border: 1px solid var(--line);
 }
+.scope-warning { color: var(--link); background: var(--warm); padding: 8px 12px; border-radius: 8px }
 .checks { min-width: 0 }
 .checks legend { font-size: 15px; font-weight: 650; margin-bottom: 5px }
 .checks small { margin-left: 6px }

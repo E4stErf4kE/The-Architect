@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { LOCAL_SCOPE } from '../../lib/llm/scope'
+import { hasDeploymentCommand, LOCAL_SCOPE } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
 import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
 import { parseAnswer, plan } from './format'
@@ -31,13 +31,69 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('validates ordered steps without a fixed step count and rejects out-of-scope tasks', () => {
+it('validates ordered step structure without filtering the subject or fixing a step count', () => {
   const many = Array.from({ length: 42 }, (_, i) => ({ title: 'Task ' + i, goal: 'Run locally' }))
+  many.push({ title: 'Hosting', goal: 'Deploy on Vercel' })
   expect(plan.parse({ steps: many }).steps).toEqual(many)
-  for (const invalid of [[], [{ title: 'Setup' }], [{ ...steps[0], goal: ' ' }],
-    [{ ...steps[1], goal: 'Deploy on Vercel' }], [{ ...steps[0], title: 'Hosting' }]]) {
+  for (const invalid of [[], [{ title: 'Setup' }], [{ ...steps[0], goal: ' ' }], [{ ...steps[0], title: 'Two\nlines' }]]) {
     expect(plan.safeParse({ steps: invalid }).success).toBe(false)
   }
+})
+
+it('finishes a local MySQL POS plan with one call per prompt and no scope warnings', async () => {
+  const pos = {
+    ...blueprint, name: 'Shop POS', description: 'Record sales', mvpFeatures: ['Checkout'],
+    techStack: [{ name: 'MySQL', reason: 'Hosted locally' }], dataModel: [{ entity: 'Sale', fields: ['id', 'total'] }],
+  }
+  const tasks = [steps[0], { title: 'Sales', goal: 'Save sales with MySQL hosted on localhost' }, steps[2]]
+  const prompts = [
+    'Create AGENTS.md and explain that npm run dev starts a server.',
+    'Use MySQL on localhost. Run migrations and seed data with Docker Compose.',
+    'Document the production build and state clearly: do not deploy to a VPS.',
+  ]
+  update({ idea: 'POS app with local MySQL', selected: pos })
+  const fetch = vi.fn().mockResolvedValueOnce(completion(JSON.stringify({ steps: tasks })))
+  for (const prompt of prompts) fetch.mockResolvedValueOnce(completion(answer(prompt)))
+  vi.stubGlobal('fetch', fetch)
+  await generatePrompts()
+  expect(fetch).toHaveBeenCalledTimes(1 + tasks.length)
+  expect(state().prompts.map(step => step.result?.prompt)).toEqual(prompts)
+  for (const [index, step] of state().prompts.entries()) {
+    const html = renderToStaticMarkup(<PromptCard step={step} index={index}/>)
+    expect(html).toContain('<pre>' + prompts[index] + '</pre>')
+    expect(html).not.toMatch(/scope-warning|role="alert"/)
+  }
+})
+
+it('shows a deployment command with a warning and keeps the prompt available without retrying', async () => {
+  update({ prompts: [steps[0]] })
+  const prompt = 'Run `vercel deploy`.'
+  const fetch = vi.fn().mockResolvedValueOnce(completion(answer(prompt)))
+  vi.stubGlobal('fetch', fetch)
+  await generatePrompts()
+  await generatePrompts()
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(state().prompts[0].result?.prompt).toBe(prompt)
+  const html = renderToStaticMarkup(<PromptCard step={state().prompts[0]} index={0}/>)
+  expect(html).toContain('Copy')
+  expect(html).toContain('<pre>' + prompt + '</pre><small class="scope-warning"')
+  expect(html).toContain('deployment command')
+  expect(html).not.toContain('role="alert"')
+  expect(promptsMarkdown(state().prompts)).toContain(prompt)
+})
+
+it.each(['vercel deploy', 'netlify deploy --prod', 'fly deploy', 'docker push registry.example/app',
+  'certbot', 'sudo certbot renew', 'ssh root@server', 'ssh -p 2222 admin@example.org', 'ssh 192.0.2.1',
+  'ssh -i key user@remote', 'ssh remote-host', 'ssh 2001:db8::1',
+])('warns about %s', text => {
+  expect(hasDeploymentCommand(text)).toBe(true)
+})
+
+it.each(['docker compose up', 'Vercel deployment', 'npm run deploy', 'mysql -h localhost', 'SSH keys',
+  'ssh localhost', 'ssh -p 2222 user@localhost', 'ssh user@127.0.0.1', 'ssh root@[::1]', 'ssh ::1',
+  'Certbot is optional', 'Install certbot', 'ssh -v localhost', 'ssh to a remote host',
+])('does not warn about %s', text => {
+  expect(hasDeploymentCommand(text)).toBe(false)
 })
 
 it('opens Prompts immediately, plans once, then writes in order with scoped context only', async () => {
@@ -169,8 +225,13 @@ it('preserves local addresses, flags and the scope instruction about future read
 
 it.each(['No checks', 'Inline ===CHECKS===\na\nb\nc', answer(''), answer('Two') + '\n===CHECKS===',
   'Task\n===CHECKS===\na\nb', answer('Too many') + '\na\nb\nc\nd\ne',
-  ...['# Heading', '**bold**', '_italics_', '`code`', '| a | b |', 'a → b', '✅', '-----',
-    'Deploy the app', 'Set up hosting', 'Create a VPS'].map(answer),
-])('rejects incomplete, decorated or nonlocal output %#', content => {
+])('rejects incomplete output %#', content => {
   expect(() => parseAnswer(content)).toThrow()
+})
+
+it('preserves prompt formatting as inert text inside the exported Markdown fence', () => {
+  const prompt = '# Setup\n```sh\nnpm run dev\n```\n<script>test()</script>'
+  const result = parseAnswer(answer(prompt))
+  expect(result.prompt).toBe(prompt)
+  expect(promptsMarkdown([{ ...steps[0], result }])).toContain('````text\n' + prompt + '\n````')
 })
