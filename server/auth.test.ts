@@ -134,6 +134,21 @@ it('rotates once for concurrent requests and clears terminal refresh failures on
   expect(new Accounts(directory).list()[0].signedIn).toBe(false)
 })
 
+it('does not let a callback already exchanging its code undo sign-out', async () => {
+  const first = start()
+  await reply(first.query)
+  const { id } = await accounts.finish(first.callback, signal)
+  const again = start(id)
+  await reply(again.query)
+  revoke.mockResolvedValueOnce(new Response(''))
+  const inFlight = accounts.finish(again.callback, signal)
+  const signedOut = accounts.signOut(id)
+  await expect(inFlight).rejects.toMatchObject({ name: 'AbortError' })
+  await signedOut
+  expect(tokens.mock.calls[1][1]?.signal?.aborted).toBe(true)
+  expect(new Accounts(directory).list()[0].signedIn).toBe(false)
+})
+
 it('signs out one registration, cancels work and removes credentials while retaining the account mapping', async () => {
   const { query, callback } = start()
   await reply(query)

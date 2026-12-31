@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { authorize, credentials, enabled, exchange, refresh, revoke, type Credentials } from './auth.ts'
@@ -9,6 +9,7 @@ const registration = z.object({
   tokens: credentials.optional(), welcomed: z.boolean(),
 })
 type Registration = z.infer<typeof registration>
+type SignIn = ReturnType<typeof authorize> & { exchanging?: AbortController }
 
 const storage = z.object({ host: z.string().startsWith('urn:uuid:'), accounts: z.array(registration) })
 
@@ -26,7 +27,7 @@ export class Accounts {
   private directory: string
   private file: string
   private data: z.infer<typeof storage>
-  private pending = new Map<string, ReturnType<typeof authorize>>()
+  private pending = new Map<string, SignIn>()
   private renewing = new Map<string, Promise<void>>()
   private sessions = new Map<string, AbortController>()
 
@@ -41,8 +42,13 @@ export class Accounts {
   private persist() {
     mkdirSync(this.directory, { recursive: true, mode: 0o700 })
     const temp = this.file + '.' + crypto.randomUUID() + '.tmp'
-    writeFileSync(temp, JSON.stringify(this.data), { flag: 'wx', mode: 0o600, flush: true })
-    renameSync(temp, this.file)
+    try {
+      writeFileSync(temp, JSON.stringify(this.data), { flag: 'wx', mode: 0o600, flush: true })
+      renameSync(temp, this.file)
+    } catch (error) {
+      rmSync(temp, { force: true })
+      throw error
+    }
   }
 
   private get(id: string) {
@@ -58,12 +64,19 @@ export class Accounts {
     }))
   }
 
+  private cancelSignIn(client?: string) {
+    for (const [state, attempt] of this.pending) {
+      if (attempt.expires <= Date.now() || attempt.client === client) {
+        attempt.exchanging?.abort()
+        this.pending.delete(state)
+      }
+    }
+  }
+
   begin(redirect: string, id?: string) {
     const account = id ? this.get(id) : undefined
     if (!existsSync(this.file)) this.persist()
-    for (const [state, attempt] of this.pending) {
-      if (attempt.expires <= Date.now() || attempt.client === account?.client) this.pending.delete(state)
-    }
+    this.cancelSignIn(account?.client)
     const consent = !!account?.tokens && !enabled(account.tokens)
     const attempt = authorize(this.data.host, redirect, account?.client, consent)
     this.pending.set(attempt.state, attempt)
@@ -72,9 +85,12 @@ export class Accounts {
 
   async finish(params: URLSearchParams, signal: AbortSignal) {
     const attempt = this.pending.get(params.get('state') ?? '')
-    if (!attempt) throw signedOut()
-    this.pending.delete(attempt.state)
-    const identity = await exchange(attempt, params, signal)
+    if (!attempt || attempt.exchanging) throw signedOut()
+    // Consume state once, but keep the exchange cancellable until verification ends.
+    attempt.exchanging = new AbortController()
+    const active = AbortSignal.any([signal, attempt.exchanging.signal])
+    const identity = await exchange(attempt, params, active).finally(() => this.pending.delete(attempt.state))
+    active.throwIfAborted()
     const saved = this.data.accounts.find(a => a.client === identity.client)
     if (saved && (saved.subject !== identity.subject || attempt.client !== saved.client)) throw signedOut()
     if (identity.email) checkForSecrets(identity.email, identity.tokens)
@@ -135,9 +151,7 @@ export class Accounts {
   async signOut(id: string) {
     const account = this.get(id)
     this.stop(id)
-    for (const [state, attempt] of this.pending) {
-      if (attempt.client === account.client) this.pending.delete(state)
-    }
+    this.cancelSignIn(account.client)
     const refreshToken = account.tokens?.refresh
     delete account.tokens
     this.persist()
