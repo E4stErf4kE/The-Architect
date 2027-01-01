@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { deleteProject, projects, type SavedProject } from '../../lib/db'
 import { blankProject, update, useProject } from '../../store'
-import { openProject } from './projects'
+import { isSavedProject, openProject } from './projects'
 import './history.css'
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -19,7 +19,10 @@ export function History() {
     setError('')
     dialog.current?.showModal()
     try {
-      setItems(await projects.orderBy('updatedAt').reverse().toArray())
+      const records = await projects.orderBy('updatedAt').reverse().toArray()
+      const valid = records.filter(isSavedProject)
+      setItems(valid)
+      if (valid.length !== records.length) setError('Some saved projects could not be read. They remain in browser storage.')
     } catch {
       setError('Could not read projects from this browser.')
     } finally {

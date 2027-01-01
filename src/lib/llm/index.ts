@@ -66,7 +66,7 @@ export async function chatJSON<T>(
 
 const line = z.string().trim().min(1).max(200)
 const paragraph = z.string().trim().min(1).max(12000)
-const blueprint = z.object({
+export const blueprint = z.object({
   name: line,
   description: paragraph,
   angle: paragraph,

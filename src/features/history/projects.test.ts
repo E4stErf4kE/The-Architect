@@ -38,6 +38,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   update(useProject.getInitialState(), true)
+  vi.unstubAllGlobals()
   vi.clearAllMocks()
 })
 
@@ -101,6 +102,69 @@ it('restores a pre-history idea draft and reports storage failure separately fro
 it('does not save a key embedded in user text', () => {
   update({ ...project, targetSkills: useProject.getState().key })
   expect(saveProject).not.toHaveBeenCalled()
+  expect(useProject.getState().storageError).toContain('Remove')
+})
+
+it('persists preferences before selection and restores them with an idea-only draft', async () => {
+  const draft = { id: 'current', idea: 'Portfolio', level: 'Beginner', targetSkills: 'CSS', blueprintCount: 2 as const }
+  update({ idea: draft.idea, level: draft.level, targetSkills: draft.targetSkills })
+  update({ blueprintCount: draft.blueprintCount })
+  expect(drafts.put).toHaveBeenLastCalledWith(draft)
+  vi.mocked(drafts.get).mockResolvedValueOnce(draft)
+  const restored = await restoreWorkspace()
+  expect(restored).toMatchObject({ idea: draft.idea, level: draft.level, targetSkills: draft.targetSkills,
+    blueprintCount: draft.blueprintCount, step: 1 })
+  expect(restored).not.toHaveProperty('id')
+})
+
+it('recovers the draft and keeps damaged history out of the active screen without overwriting it', async () => {
+  update(project)
+  const saved = vi.mocked(saveProject).mock.calls[0][0]
+  for (const invalid of [{ step: 8 }, { updatedAt: 9e15 }, { prompts: null },
+    { messages: [{ role: 'system', content: 'ignored' }] }, { selected: { ...selected, techStack: null } }]) {
+    vi.mocked(drafts.get).mockResolvedValueOnce({ id: 'current', idea: project.idea, projectId: saved.id })
+    vi.mocked(projects.get).mockResolvedValueOnce({ ...saved, ...invalid } as typeof saved)
+    const restored = await restoreWorkspace()
+    expect(restored).toMatchObject({ idea: project.idea, step: 1, prompts: [], storageError: expect.stringContaining('project') })
+  }
+  expect(saveProject).toHaveBeenCalledOnce()
+})
+
+it('keeps a newer blocked-save warning when an earlier transaction completes', async () => {
+  update(project)
+  update({ prompts: [{ title: 'Private', goal: useProject.getState().key }] })
+  await vi.mocked(saveProject).mock.results[0].value
+  expect(useProject.getState().storageError).toContain('Remove')
+  expect(saveProject).toHaveBeenCalledOnce()
+})
+
+it('warns only during pending writes and reports a failed transaction without losing the open project', async () => {
+  const events = new EventTarget()
+  vi.stubGlobal('window', events)
+  const close = () => events.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  vi.mocked(saveProject).mockRejectedValueOnce(new Error('full'))
+  update(project)
+  expect(close()).toBe(false)
+  await vi.waitFor(() => expect(useProject.getState().storageError).toContain('could not be saved'))
+  expect(close()).toBe(true)
+  expect(useProject.getState().selected).toBe(selected)
+  toggleCheck(0, 0)
+  await vi.waitFor(() => expect(useProject.getState().storageError).toBe(''))
+  expect(close()).toBe(true)
+})
+
+it('restores a long legacy plan without launching new requests or dropping steps', async () => {
+  update({ ...project, prompts: Array(51).fill(project.prompts[0]) })
+  const saved = vi.mocked(saveProject).mock.calls[0][0]
+  vi.mocked(drafts.get).mockResolvedValueOnce({ id: 'current', idea: project.idea, projectId: saved.id })
+  vi.mocked(projects.get).mockResolvedValueOnce(structuredClone(saved))
+  expect((await restoreWorkspace()).prompts).toHaveLength(51)
+})
+
+it('rejects escaped key text in draft preferences before storage', () => {
+  const key = 'sample"key'
+  update({ key, targetSkills: JSON.stringify(key) })
+  expect(drafts.put).not.toHaveBeenCalled()
   expect(useProject.getState().storageError).toContain('Remove')
 })
 

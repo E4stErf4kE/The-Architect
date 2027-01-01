@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import { RouterError, type Blueprint } from '../../lib/llm'
 import { run, useProject } from '../../store'
 import { ThemeContext } from '../../theme'
+import { canExport } from '../prompts/downloads'
 import { errorMessage, repairFlowchart, replaceFlowchart } from './repairFlowchart'
 import type { flowchartImage } from './renderFlowchart'
 
@@ -12,7 +13,9 @@ function Failure({ blueprint, error }: { blueprint: Blueprint, error: string }) 
 
   async function copyDetails() {
     try {
-      await navigator.clipboard.writeText(blueprint.flowchart + '\n\n' + error)
+      const details = blueprint.flowchart + '\n\n' + error
+      if (!canExport(details)) return
+      await navigator.clipboard.writeText(details)
       setCopy('Copied')
     } catch {
       setCopy('Copy failed. Select the source and error to copy them.')

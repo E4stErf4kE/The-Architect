@@ -4,12 +4,14 @@ import type { Project } from '../../store'
 
 export type SavedSettings = EncryptedKey & { url: string, model: string }
 export type SavedProject = Project & { id: string, updatedAt: number, step: 2 | 3 }
+type Draft = { id: string, idea: string, projectId?: string } &
+  Partial<Pick<Project, 'level' | 'targetSkills' | 'blueprintCount'>>
 
 const db = new Dexie('the-architect')
 db.version(1).stores({ drafts: 'id' })
 db.version(2).stores({ settings: '' })
 db.version(3).stores({ projects: 'id, updatedAt' })
-export const drafts = db.table<{ id: string, idea: string, projectId?: string }, string>('drafts')
+export const drafts = db.table<Draft, string>('drafts')
 export const projects = db.table<SavedProject, string>('projects')
 const settings = db.table<SavedSettings, string>('settings')
 

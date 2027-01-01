@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { blueprintCounts, chatJSON, proposalsFor, type BlueprintCount } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
+import { containsKey } from '../../lib/llm/router'
 import { blueprintMessages } from './prompt'
 import { checkFlowchart } from './repairFlowchart'
 import { BlueprintCard } from './BlueprintCard'
@@ -54,7 +55,7 @@ export function Idea() {
             placeholder="A point-of-sale app for a small shop with unreliable internet…"
             onChange={event => {
               const text = event.target.value
-              if (key && text.includes(key)) {
+              if (containsKey(text, key)) {
                 update({ error: 'Keep the 9router API key out of your idea draft.' })
                 return
               }
@@ -76,7 +77,7 @@ export function Idea() {
               <input id="skills" placeholder="e.g. SQL, APIs" maxLength={500}
                 value={targetSkills} onChange={event => {
                   const text = event.target.value
-                  if (key && text.includes(key)) return update({ error: 'Keep the 9router API key out of your target skills.' })
+                  if (containsKey(text, key)) return update({ error: 'Keep the 9router API key out of your target skills.' })
                   edit({ targetSkills: text })
                 }}/>
             </div>

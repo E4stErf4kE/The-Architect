@@ -1,6 +1,36 @@
 import { drafts, projects, saveProject, type SavedProject } from '../../lib/db'
+import { blueprint, blueprintCounts, critique } from '../../lib/llm'
 import { containsKey } from '../../lib/llm/router'
+import { z } from '../../lib/zod'
 import { blankProject, connected, update, useProject, type Project } from '../../store'
+import { plannedStep } from '../prompts/format'
+
+const preferences = z.object({
+  idea: z.string(), level: z.string(), targetSkills: z.string(), blueprintCount: z.literal(blueprintCounts),
+})
+const draftSchema = preferences.partial({ level: true, targetSkills: true, blueprintCount: true })
+  .extend({ projectId: z.string().optional() })
+const savedProject = preferences.extend({
+  id: z.string().min(1), updatedAt: z.number().refine(value => Number.isFinite(new Date(value).getTime())),
+  step: z.literal([2, 3]), options: z.array(blueprint), selected: blueprint,
+  messages: z.array(z.discriminatedUnion('role', [
+    z.object({ role: z.literal('user'), content: z.string() }),
+    critique.extend({ role: z.literal('assistant'), base: blueprint,
+      decision: z.enum(['applied', 'rejected', 'undone']).optional() }),
+  ])),
+  // Older projects may contain more steps than the current generation limit.
+  prompts: z.array(plannedStep.extend({
+    result: z.object({ prompt: z.string().min(1), checks: z.array(z.object({
+      text: z.string(), done: z.boolean(),
+    })) }).optional(),
+    error: z.string().optional(),
+  })),
+})
+
+export function isSavedProject(value: unknown): value is SavedProject {
+  // Zod's parsed copy would break the shared object identities used for Apply and Undo.
+  return savedProject.safeParse(value).success
+}
 
 // Use an explicit field list in both directions. Keep the entire review graph in one
 // structured clone so shared references used by Apply, Undo and Continue survive.
@@ -22,19 +52,32 @@ export function resumeWorkspace() {
 export async function restoreWorkspace() {
   const empty = { ...blankProject, step: 1, storageError: '' }
   try {
-    const draft = await drafts.get('current')
-    const project = draft?.projectId && await projects.get(draft.projectId)
-    return project ? openProject(project) : { ...empty, idea: draft?.idea ?? '' }
+    const record = await drafts.get('current')
+    if (!record) return empty
+    const { projectId, ...draft } = draftSchema.parse(record)
+    if (!projectId) return { ...empty, ...draft }
+    const project = await projects.get(projectId)
+    if (isSavedProject(project)) return openProject(project)
+    return { ...empty, ...draft, storageError: 'Could not restore the saved project. Only the draft was recovered.' }
   } catch {
     return { ...empty, storageError: 'Could not restore the last project. Try opening it from History.' }
   }
 }
 
 export function watchProjects() {
+  let revision = 0
+  let pending = 0
+  function warnBeforeClose(event: BeforeUnloadEvent) {
+    event.preventDefault()
+    event.returnValue = true
+  }
   return useProject.subscribe((state, previous) => {
     // Unlock restores a snapshot. Locking and changing connection fields never write project data.
-    if (!connected(state) || !connected(previous)) return
-    const { projectId, step, idea, key } = state
+    if (!connected(state) || !connected(previous)) {
+      revision++
+      return
+    }
+    const { projectId, step, idea, key, level, targetSkills, blueprintCount } = state
     let write: Promise<unknown>
     if (projectId && state.selected) {
       if (state.projectId === previous.projectId && state.messages === previous.messages &&
@@ -42,16 +85,30 @@ export function watchProjects() {
         (step === previous.step || step < 2)) return
       const data = projectData(state)
       if (containsKey(JSON.stringify(data), key)) {
+        revision++
         update({ storageError: 'Remove the 9router key from project text before saving.' })
         return
       }
       write = saveProject({ ...data, id: projectId, updatedAt: Date.now(), step: step === 3 ? 3 : 2 })
     } else {
-      if ((!previous.projectId && previous.idea === idea) || containsKey(idea, key)) return
-      write = drafts.put({ id: 'current', idea })
+      if (!previous.projectId && previous.idea === idea && previous.level === level &&
+        previous.targetSkills === targetSkills && previous.blueprintCount === blueprintCount) return
+      if (containsKey(idea, key) || containsKey(targetSkills, key)) {
+        revision++
+        update({ storageError: 'Remove the 9router key from the draft before saving.' })
+        return
+      }
+      write = drafts.put({ id: 'current', idea, ...(level && { level }), ...(targetSkills && { targetSkills }),
+        ...(blueprintCount !== 'Auto' && { blueprintCount }) })
     }
+    const saving = ++revision
+    if (++pending === 1 && typeof window !== 'undefined') window.addEventListener('beforeunload', warnBeforeClose)
     write.then(() => {
-      if (useProject.getState().storageError) update({ storageError: '' })
-    }).catch(() => update({ storageError: 'Changes could not be saved in this browser. Check available storage.' }))
+      if (saving === revision && useProject.getState().storageError) update({ storageError: '' })
+    }).catch(() => {
+      if (saving === revision) update({ storageError: 'Changes could not be saved in this browser. Check available storage.' })
+    }).finally(() => {
+      if (--pending === 0 && typeof window !== 'undefined') window.removeEventListener('beforeunload', warnBeforeClose)
+    })
   })
 }
