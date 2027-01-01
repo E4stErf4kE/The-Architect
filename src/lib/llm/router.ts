@@ -114,6 +114,10 @@ export async function complete(connection: ChatConnection, messages: readonly Me
   if (choice?.finish_reason === 'length') {
     throw new RouterError('The response was cut off. Shorten your request or choose another model.')
   }
+  // Some compatible routers omit the reason. Never save a known non-text or interrupted finish.
+  if (choice?.finish_reason != null && choice.finish_reason !== 'stop') {
+    throw new RouterError('The response was incomplete. Retry or choose another model.')
+  }
   const content = choice?.message?.content
   if (!content?.trim() || containsKey(content, connection.key)) {
     throw new RouterError('The model returned an invalid response. Retry or choose another model.')

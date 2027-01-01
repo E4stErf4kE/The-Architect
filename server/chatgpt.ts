@@ -50,7 +50,8 @@ const eventSchema = z.object({
     status: z.string().optional(),
     error: z.object({ code: z.string().nullish(), param: z.string().nullish() }).nullish(),
     output: z.array(z.object({
-      type: z.string(), content: z.array(z.object({ type: z.string(), text: z.string().optional() })).optional(),
+      type: z.string(), status: z.string().optional(),
+      content: z.array(z.object({ type: z.string(), text: z.string().optional() })).optional(),
     })).optional(),
   }).optional(),
 })
@@ -88,10 +89,14 @@ export async function chat(tokens: Credentials, { model, messages }: z.infer<typ
           throw new Problem('incomplete')
         case 'response.completed': {
           if (response?.error) throw failure(undefined, response.error.code, response.error.param)
-          if (response?.status && response.status !== 'completed') throw new Problem('incomplete')
-          const full = response?.output?.filter(item => item.type === 'message')
-            .flatMap(item => item.content ?? []).filter(part => part.type === 'output_text')
-            .map(part => part.text).join('')
+          if (response?.status !== 'completed') throw new Problem('incomplete')
+          const full = response.output?.filter(item => item.type === 'message').map(item => {
+            if ((item.status && item.status !== 'completed') || !item.content?.length) throw new Problem('incomplete')
+            return item.content.map(part => {
+              if (part.type !== 'output_text' || part.text === undefined) throw new Problem('incomplete')
+              return part.text
+            }).join('')
+          }).join('')
           const content = full ?? text
           if (!content.trim() || content.length > 250_000) throw new Problem('incomplete')
           checkForSecrets(content, tokens)

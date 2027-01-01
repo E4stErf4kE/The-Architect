@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
@@ -132,6 +132,53 @@ it('rotates once for concurrent requests and clears terminal refresh failures on
   tokens.mockResolvedValueOnce(Response.json({ error: 'invalid_grant' }, { status: 400 }))
   await expect(accounts.session(id, signal)).rejects.toThrow('signed_out')
   expect(new Accounts(directory).list()[0].signedIn).toBe(false)
+})
+
+function blockCredentialWrite() {
+  const file = join(directory, 'credentials.json')
+  renameSync(file, file + '.old')
+  mkdirSync(file)
+}
+
+it('does not activate a new account when saving the verified grant fails', async () => {
+  const { query, callback } = start()
+  await reply(query)
+  blockCredentialWrite()
+  await expect(accounts.finish(callback, signal)).rejects.toThrow()
+  expect(accounts.list()).toEqual([])
+})
+
+it('does not reuse a rotated grant after a failed write', async () => {
+  const { query, callback } = start()
+  await reply(query, {}, { expires_in: 1 })
+  const { id } = await accounts.finish(callback, signal)
+  blockCredentialWrite()
+  tokens.mockResolvedValueOnce(Response.json({ ...grant, refresh_token: 'next' }))
+  await expect(accounts.session(id, signal)).rejects.toThrow()
+  await expect(accounts.session(id, signal)).rejects.toThrow('signed_out')
+  expect(tokens).toHaveBeenCalledTimes(2)
+})
+
+it('keeps a shared rotation alive when its first caller leaves', async () => {
+  const { query, callback } = start()
+  await reply(query, {}, { expires_in: 1 })
+  const { id } = await accounts.finish(callback, signal)
+  let finish!: (value: Response) => void
+  tokens.mockImplementationOnce((_, init) => {
+    return new Promise<Response>((resolve, reject) => {
+      finish = resolve
+      init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason))
+    })
+  })
+  const caller = new AbortController()
+  const cancelled = expect(accounts.session(id, caller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+  const waiting = accounts.session(id, signal)
+  caller.abort()
+  finish(Response.json({ ...grant, refresh_token: 'next' }))
+  await cancelled
+  expect((await waiting).tokens.refresh).toBe('next')
+  expect(tokens).toHaveBeenCalledTimes(2)
+  expect((await new Accounts(directory).session(id, signal)).tokens.refresh).toBe('next')
 })
 
 it('does not let a callback already exchanging its code undo sign-out', async () => {

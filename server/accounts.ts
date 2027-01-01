@@ -39,12 +39,13 @@ export class Accounts {
       : { host: 'urn:uuid:' + crypto.randomUUID(), accounts: [] }
   }
 
-  private persist() {
+  private persist(accounts = this.data.accounts) {
     mkdirSync(this.directory, { recursive: true, mode: 0o700 })
     const temp = this.file + '.' + crypto.randomUUID() + '.tmp'
     try {
-      writeFileSync(temp, JSON.stringify(this.data), { flag: 'wx', mode: 0o600, flush: true })
+      writeFileSync(temp, JSON.stringify({ host: this.data.host, accounts }), { flag: 'wx', mode: 0o600, flush: true })
       renameSync(temp, this.file)
+      this.data.accounts = accounts
     } catch (error) {
       rmSync(temp, { force: true })
       throw error
@@ -96,27 +97,34 @@ export class Accounts {
     if (identity.email) checkForSecrets(identity.email, identity.tokens)
     const welcome = !saved?.welcomed && enabled(identity.tokens)
     const account = { ...identity, id: saved?.id ?? crypto.randomUUID(), welcomed: welcome || !!saved?.welcomed }
-    if (saved) {
-      this.stop(saved.id)
-      Object.assign(saved, account)
-    } else {
-      this.data.accounts.push(account)
-    }
-    this.persist()
+    // Do not expose the new grant to other tabs if its atomic write fails.
+    this.persist(saved ? this.data.accounts.map(item => item === saved ? account : item)
+      : [...this.data.accounts, account])
+    if (saved) this.stop(saved.id)
     return { id: account.id, welcome }
   }
 
   private stop(id: string) {
     this.sessions.get(id)?.abort()
     this.sessions.delete(id)
+    this.renewing.delete(id)
   }
 
-  private async renew(account: Registration, tokens: Credentials, signal: AbortSignal) {
+  private async renew(account: Registration, tokens: Credentials, session: AbortSignal) {
     try {
+      // Rotation belongs to the registration. One tab leaving must not abandon the next token.
+      const signal = AbortSignal.any([session, AbortSignal.timeout(30_000)])
       const next = await refresh(account.client, tokens, signal)
+      signal.throwIfAborted()
       if (account.tokens === tokens) {
         account.tokens = next
-        this.persist()
+        try {
+          this.persist()
+        } catch (error) {
+          // Never retry a rotated token if the new credentials could not be saved.
+          delete account.tokens
+          throw error
+        }
       }
     } catch (error) {
       if (error instanceof Problem && error.status === 401 && account.tokens === tokens) {
@@ -125,7 +133,7 @@ export class Accounts {
       }
       throw error
     } finally {
-      this.renewing.delete(account.id)
+      if (!session.aborted) this.renewing.delete(account.id)
     }
   }
 
@@ -138,7 +146,7 @@ export class Accounts {
     const signal = AbortSignal.any([caller, controller.signal])
     signal.throwIfAborted()
     if (account.tokens.expires <= Date.now() + 60_000) {
-      const renewal = this.renewing.get(id) ?? this.renew(account, account.tokens, signal)
+      const renewal = this.renewing.get(id) ?? this.renew(account, account.tokens, controller.signal)
       this.renewing.set(id, renewal)
       await renewal
       signal.throwIfAborted()

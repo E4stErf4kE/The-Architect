@@ -103,11 +103,29 @@ it('sends only supported fields and the entire history, then joins split UTF-8 d
   })
 })
 
+it('uses the verified final message when the stream also contains deltas', async () => {
+  upstream.mockResolvedValueOnce(stream(delta('part'), {
+    type: 'response.completed', response: { status: 'completed', output: [
+      { type: 'reasoning' },
+      { type: 'message', status: 'completed', content: [{ type: 'output_text', text: 'full answer' }] },
+    ] },
+  }))
+  expect(await (await send()).json()).toEqual({ text: 'full answer' })
+})
+
 it.each([
   [failed('server_error'), 'failed'], [failed(limit), 'usage_limit'],
   [failed('subscription_sharing_usage_unavailable'), 'usage_unavailable'],
   [failed('model_not_found'), 'model_unavailable'], [{ type: 'response.incomplete' }, 'incomplete'],
   [{ type: 'error', code: 'server_error' }, 'failed'], ['[DONE]', 'incomplete'],
+  [{ type: 'response.completed' }, 'incomplete'],
+  [{ type: 'response.completed', response: {} }, 'incomplete'],
+  [{ type: 'response.completed', response: { status: 'completed', output: [
+    { type: 'message', status: 'incomplete', content: [{ type: 'output_text', text: 'partial' }] },
+  ] } }, 'incomplete'],
+  [{ type: 'response.completed', response: { status: 'completed', output: [
+    { type: 'message', content: [{ type: 'output_text', text: 'partial' }, { type: 'output_text' }] },
+  ] } }, 'incomplete'],
   ['{malformed', 'incomplete'], [undefined, 'incomplete'],
 ] as const)('discards all partial output on %j without retries', async (event, error) => {
   upstream.mockResolvedValueOnce(stream(delta('partial'), ...(event ? [event] : [])))

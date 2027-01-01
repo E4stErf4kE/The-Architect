@@ -73,6 +73,13 @@ it.each([
   expect(fetch).toHaveBeenCalledOnce()
 })
 
+it.each(['content_filter', 'tool_calls', 'error'])('discards partial text on %s without correction', async reason => {
+  const fetch = vi.fn().mockResolvedValue(completion('{"reply":"partial"}', reason))
+  vi.stubGlobal('fetch', fetch)
+  await expect(chatJSON(messages, reply)).rejects.toThrow(/incomplete/)
+  expect(fetch).toHaveBeenCalledOnce()
+})
+
 it('reports an unreachable router without retrying', async () => {
   const fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
   vi.stubGlobal('fetch', fetch)
