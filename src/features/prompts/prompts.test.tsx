@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { hasDeploymentCommand, LOCAL_SCOPE, PROJECT_RULES } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
+import { decide, type Review } from '../discuss/review'
+import { openProject, projectData } from '../history/projects'
 import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
 import { parseAnswer, plan } from './format'
 import { generateChecks, generatePrompts, toggleCheck } from './generate'
@@ -124,14 +126,72 @@ it('opens Prompts immediately, plans once, then writes in order with scoped cont
     expect(context.blueprint).toEqual(blueprint)
     if (!i) {
       expect(system.content).toMatch(/^Plan the ordered build steps.*AGENTS.md.*README/)
+      expect(system.content).toContain('verify the documented setup from scratch')
+      expect(system.content).toContain('known production limitations')
     } else {
       expect(system.content).toMatch(/^You write prompts.*English.*===CHECKS===.*same language/)
+      expect(system.content).toContain('The approved blueprint takes precedence over the plan')
+      expect(system.content).toContain('observable expected result')
       expect(context).toMatchObject({ plan: { steps }, stepNumber: i, step: steps[i - 1] })
       expect(context.plan.steps).toEqual(steps)
       if (i === 1) expect(context.agents).toContain(agentsMarkdown)
     }
   }
   expect(state().prompts.map(step => step.result?.prompt)).toEqual(steps.map(step => step.goal + '. Commit and stop.'))
+})
+
+it('carries an applied offline design through finalization, restore, regenerated checks and export', async () => {
+  const approved = {
+    ...blueprint, angle: 'Offline desktop app', flowchart: 'flowchart TD\n A["Edit"] --> B["Save"]',
+    techStack: [{ name: 'SQLite', reason: 'Use a configurable file per workspace' }],
+    mvpFeatures: ['Save without a network'], optionalFeatures: ['Export PDF'],
+  }
+  const change: Review = {
+    role: 'assistant', base: blueprint, proposal: approved, impact: 'Local storage',
+    verdict: 'agree', reply: 'Review text that must stay out of the plan',
+  }
+  update({ idea: 'Web notes', messages: [change], prompts: steps })
+  await decide(change, 'applied')
+  expect(state().prompts).toEqual([])
+
+  const planSteps = [steps[0], { title: 'Storage', goal: 'Persist notes offline' }, steps[2]]
+  const prompt = 'Use SQLite. Save a note offline and reopen the workspace.'
+  const localChecks = ['Disable networking and save a note. Expect success.',
+    'Reopen the workspace. Expect the saved note.', 'Switch to an empty workspace. Expect no notes.']
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(completion(JSON.stringify({ steps: planSteps })))
+    .mockResolvedValueOnce(completion(answer('Set up the desktop app.')))
+    .mockResolvedValueOnce(completion(prompt))
+    .mockResolvedValueOnce(completion(answer('Explain packaging and offline limitations.')))
+    .mockResolvedValueOnce(completion(localChecks.join('\n')))
+  vi.stubGlobal('fetch', fetch)
+  await generatePrompts()
+  const saved = structuredClone({ ...projectData(state()), id: 'offline', updatedAt: 1, step: 3 as const })
+  update(openProject(saved))
+  await generatePrompts()
+  await generateChecks(1)
+
+  expect(fetch).toHaveBeenCalledTimes(5)
+  for (const [i, [, request]] of fetch.mock.calls.entries()) {
+    const [system, user] = JSON.parse(request.body).messages
+    expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
+    expect(request.body).not.toContain(change.reply)
+    const context = JSON.parse(user.content)
+    if (i < 4) expect(context.blueprint).toEqual(approved)
+    if (i === 0) {
+      expect(context.idea).toBe('Web notes')
+      expect(system.content).toContain('approved blueprint over any conflicting details')
+    }
+    if (i === 4) {
+      expect(context.blueprint.techStack).toEqual(approved.techStack)
+      expect(context.blueprint.mvpFeatures).toEqual(approved.mvpFeatures)
+      expect(context.step).toEqual(planSteps[1])
+    }
+  }
+  const exported = promptsMarkdown(state().prompts)
+  expect(exported).toContain(prompt)
+  for (const check of localChecks) expect(exported).toContain('- [ ] ' + check)
+  expect(exported).not.toContain(change.reply)
 })
 
 it('saves a prompt without a separator, finishes the plan and only requests checks on demand', async () => {
@@ -162,7 +222,11 @@ it('saves a prompt without a separator, finishes the plan and only requests chec
   const [system, user] = JSON.parse(fetch.mock.calls[3][1].body).messages
   expect(system.content).toMatch(/^Return only 3 to 7 manual checks/)
   expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
-  expect(JSON.parse(user.content)).toEqual({ prompt, description: blueprint.description })
+  expect(system.content).toContain('observable expected result')
+  const { description, angle, techStack, mvpFeatures, dataModel } = blueprint
+  expect(JSON.parse(user.content)).toEqual({
+    blueprint: { description, angle, techStack, mvpFeatures, dataModel }, step: steps[1], prompt,
+  })
   expect(state().prompts[0]).toBe(first)
   expect(state().prompts[2]).toBe(last)
   expect(state().prompts[1].result).toEqual(parseAnswer(answer(prompt)))
@@ -193,6 +257,19 @@ it('keeps the prompt after failed and cancelled checks requests and lets the use
   expect(state().prompts[0].error).toBeUndefined()
   expect(state().prompts[0].result).toEqual(parseAnswer(answer(result.prompt)))
   expect(fetch).toHaveBeenCalledTimes(3)
+})
+
+it('blocks a router key in restored architecture fields before requesting checks', async () => {
+  const result = parseAnswer('Verify the project configuration.')
+  const selected = { ...blueprint, techStack: [{ name: 'Tool', reason: state().key }] }
+  update({ selected, prompts: [{ ...steps[0], result }] })
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  await generateChecks(0)
+  expect(fetch).not.toHaveBeenCalled()
+  expect(state().prompts[0].result).toBe(result)
+  expect(state().prompts[0].error).toMatch(/API key field/)
+  expect(state().prompts[0].error).not.toContain(state().key)
 })
 
 it('keeps an empty response isolated and regenerates only that step, preserving other results and ticks', async () => {

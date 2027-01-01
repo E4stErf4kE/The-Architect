@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { z } from '../zod'
 import { update, useProject } from '../../store'
-import { generatePrompts } from '../../features/prompts/generate'
+import { generateChecks, generatePrompts } from '../../features/prompts/generate'
 import { review } from '../../features/discuss/review'
 import { blueprintMessages } from '../../features/blueprint/prompt'
 import { chat, chatJSON, proposalsFor } from './index'
@@ -64,6 +64,26 @@ it.each(['usage_limit', 'signed_out', 'model_unavailable', 'incomplete', 'timeou
     expect(useProject.getState().chatgpt).toEqual(chatgpt)
   },
 )
+
+it('regenerates checks for one saved CLI step with only the selected architecture and current prompt', async () => {
+  const selected = { ...blueprint, angle: 'CLI', techStack: [{ name: 'Node', reason: 'Portable CLI' }] }
+  const step = { title: 'CLI', goal: 'Run from any directory' }
+  const result = { prompt: 'Expose the notes command.', checks: [] }
+  update({ selected, prompts: [{ ...step, result }, { title: 'Unrelated', goal: 'Skip' }] })
+  mock.mockResolvedValueOnce(Response.json({ text: 'Install locally. Expect success.\nRun notes --help. Expect usage.\nRun notes list from another directory. Expect the same notes.' }))
+  await generateChecks(0)
+  expect(mock).toHaveBeenCalledOnce()
+  const [url, init] = mock.mock.calls[0]
+  expect(url).toBe('/api/chatgpt/chat')
+  expect(init?.headers).toMatchObject({ 'X-Architect-Account': chatgpt.id })
+  const [system, user] = JSON.parse(String(init?.body)).messages
+  expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
+  const { description, angle, techStack, mvpFeatures, dataModel } = selected
+  expect(JSON.parse(user.content)).toEqual({
+    blueprint: { description, angle, techStack, mvpFeatures, dataModel }, step, prompt: result.prompt,
+  })
+  expect(useProject.getState().prompts[0].result?.checks).toHaveLength(3)
+})
 
 it('keeps JSON correction for a completed answer while omitting untrusted runtime fields', async () => {
   mock.mockResolvedValueOnce(Response.json({ text: 'invalid' })).mockResolvedValueOnce(Response.json({ text: '"answer"' }))
