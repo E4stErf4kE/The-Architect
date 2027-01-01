@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { blueprintCounts, chatJSON, proposalsFor, type BlueprintCount } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
 import { blueprintMessages } from './prompt'
+import { checkFlowchart } from './repairFlowchart'
 import { BlueprintCard } from './BlueprintCard'
 import { PlanDrawing } from './PlanDrawing'
 import { ConnectionError } from '../settings/ChatGPT'
@@ -17,6 +18,7 @@ function edit(changes: { idea: string } | { level: string } | { targetSkills: st
 export function Idea() {
   const { idea, level, targetSkills, blueprintCount, model, chatgpt, key, options, busy, error } = useProject()
   const results = useRef<HTMLHeadingElement>(null)
+  const [generation, setGeneration] = useState(0)
   const skills = targetSkills.split(',').map(skill => skill.trim()).filter(Boolean)
 
   useEffect(() => {
@@ -24,7 +26,7 @@ export function Idea() {
       results.current?.focus({ preventScroll: true })
       results.current?.scrollIntoView({ block: 'start' })
     }
-  }, [options])
+  }, [generation, options.length])
 
   return <>
     <div className="panel">
@@ -35,7 +37,10 @@ export function Idea() {
           run('Designing blueprints…', async signal => {
             const messages = blueprintMessages(idea, level, skills, blueprintCount)
             const data = await chatJSON(messages, proposalsFor(blueprintCount), { signal })
-            return { options: data.blueprints, ...downstream }
+            const options = await Promise.all(data.blueprints.map(card => checkFlowchart(card, signal)))
+            signal.throwIfAborted()
+            setGeneration(value => value + 1)
+            return { options, ...downstream }
           })
         }}>
           <p className="eyebrow">Step 02 / 04</p>
@@ -109,7 +114,7 @@ export function Idea() {
     </div>
     {options.length > 0 && <>
       <h2 ref={results} tabIndex={-1}>Choose a blueprint</h2>
-      {options.map((option, i) => <BlueprintCard key={i} blueprint={option} number={i + 1}/>)}
+      {options.map((option, i) => <BlueprintCard key={generation + '-' + i} blueprint={option} number={i + 1}/>)}
     </>}
   </>
 }

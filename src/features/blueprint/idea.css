@@ -96,6 +96,10 @@
 .diagram dialog::backdrop { background: light-dark(#17263899, color-mix(in srgb, var(--bg) 75%, transparent)) }
 .diagram dialog img { max-width: none; margin: auto }
 .diagram pre { background: light-dark(transparent, var(--raised)); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; margin-top: 8px }
+.diagram-failure pre { max-height: 16rem; overflow: auto }
+.diagram-failure details { margin-block: 12px; padding-block: 10px; border-block: 1px solid var(--border) }
+.diagram-failure summary { cursor: pointer; font-size: 14px; font-weight: 600 }
+.diagram-failure details button, .diagram-failure small[role] { display: block; margin-top: 8px }
 @media (max-width: 760px) {
   .idea-editor { display: block }
   .idea-editor form { padding: 30px 22px }

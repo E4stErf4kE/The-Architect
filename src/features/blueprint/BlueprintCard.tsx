@@ -33,8 +33,7 @@ export function BlueprintCard({ blueprint, number }: { blueprint: Blueprint, num
 }
 
 export function CompactBlueprint({ blueprint, id, children }: { blueprint: Blueprint, id: string, children: ReactNode }) {
-  const [expanded, setExpanded] = useState<Blueprint | null>(null)
-  const open = expanded === blueprint
+  const [open, setOpen] = useState(false)
 
   return <article className="blueprint panel" aria-labelledby={id}>
     <div className="blueprint-summary">
@@ -62,7 +61,7 @@ export function CompactBlueprint({ blueprint, id, children }: { blueprint: Bluep
         </ul>
         <div className="blueprint-actions">
           <button type="button" className="details-toggle" aria-expanded={open} aria-describedby={id}
-            onClick={() => setExpanded(open ? null : blueprint)}>
+            onClick={() => setOpen(!open)}>
             {open ? 'Show less' : 'Show more'}
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="m3 6 5 5 5-5"/>
@@ -99,7 +98,7 @@ export function BlueprintDetails({ blueprint }: { blueprint: Blueprint }) {
           <ul className="tags">{blueprint.skillsShown.map((skill, i) => <li key={i}>{skill}</li>)}</ul>
         </div>
       </div>
-      <Flowchart source={blueprint.flowchart} name={blueprint.name}/>
+      <Flowchart key={blueprint.flowchart} blueprint={blueprint}/>
     </div>
   )
 }

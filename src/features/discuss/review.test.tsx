@@ -3,6 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { critique, type Blueprint, type Message } from '../../lib/llm'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
+import { FLOWCHART_RULES } from '../blueprint/prompt'
+import { flowchartImage } from '../blueprint/renderFlowchart'
 import { ReviewMessage } from './Discuss'
 import { decide, review, type DiscussionMessage, type Review } from './review'
 
@@ -51,6 +53,7 @@ it('opens with a critical same-language review and ignores an unchanged proposal
   expect(system.content).toContain('Format reply as GitHub-flavored Markdown.')
   expect(system.content).toContain('at most 4 columns, one row per line and a blank line before and after')
   expect(system.content).toContain('Never draw tables with other characters.')
+  expect(system.content).toContain(FLOWCHART_RULES)
   expect(system.content).toContain('"proposal":null')
   expect(system.content.endsWith(JSON.stringify(pos) + '\n\n' + LOCAL_SCOPE)).toBe(true)
   expect(user.content).toContain('Aplikasi kasir')
@@ -104,22 +107,41 @@ it('rejects without touching the blueprint or plan and never applies a rejected 
   expect(useProject.getState().prompts).toBe(prompts)
 })
 
-it('applies only to the reviewed version, invalidates old prompts and undoes changes in reverse order', () => {
+it('applies only to the reviewed version, invalidates old prompts and undoes changes in reverse order', async () => {
   const competing = { ...alternative, proposal: { ...pos, name: 'Other' } }
   update({ selected: pos, messages: [alternative, competing], prompts: [{ title: 'Old', goal: 'Old' }] })
-  decide(alternative, 'applied')
-  decide(competing, 'applied')
+  await decide(alternative, 'applied')
+  await decide(competing, 'applied')
   expect(useProject.getState().selected).toBe(audit)
   expect(useProject.getState().prompts).toEqual([])
   const next = { ...alternative, base: audit, proposal: { ...audit, difficulty: 3 } }
   update(state => ({ messages: [...state.messages, next] }))
-  decide(next, 'applied')
+  await decide(next, 'applied')
   const [first, , second] = useProject.getState().messages as Review[]
   decide(first, 'undone')
   expect(useProject.getState().selected).toBe(next.proposal)
   decide(second, 'undone')
   expect(useProject.getState().selected).toBe(audit)
   decide(first, 'undone')
+  expect(useProject.getState().selected).toBe(pos)
+})
+
+it('repairs an applied proposal once, shares its corrected version with history and supports Undo', async () => {
+  const flowchart = 'flowchart TD\n A["Scan"] --> end["Done"]'
+  const fixed = 'flowchart TD\n A["Scan"] --> Z["Done"]'
+  const pending = { ...alternative, proposal: { ...audit, flowchart } }
+  update({ selected: pos, messages: [pending], key: 'local-test-credential', model: 'demo' })
+  const fetch = vi.fn().mockResolvedValueOnce(completion({ flowchart: fixed }))
+  vi.stubGlobal('fetch', fetch)
+  await Promise.all([decide(pending, 'applied'), decide(pending, 'applied')])
+  expect(fetch).toHaveBeenCalledOnce()
+  const { messages } = JSON.parse(fetch.mock.calls[0][1].body)
+  expect(JSON.parse(messages[1].content)).toEqual({ flowchart, error: expect.stringContaining('keyword') })
+  const applied = useProject.getState().messages[0] as Review
+  expect(applied.proposal).toBe(useProject.getState().selected)
+  expect(applied.proposal).toEqual({ ...audit, flowchart: fixed })
+  expect((await flowchartImage(applied.proposal!.flowchart)).height).toBeGreaterThan(0)
+  decide(applied, 'undone')
   expect(useProject.getState().selected).toBe(pos)
 })
 

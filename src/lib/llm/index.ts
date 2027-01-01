@@ -8,11 +8,11 @@ export { defaultUrl, endpoint, models, RouterError, type Connection, type Messag
 type Settings = ChatConnection & { chatgpt?: Plan }
 type ChatOptions = { connection?: Settings, signal?: AbortSignal }
 
-function provider(connection: Settings, signal?: AbortSignal) {
+function provider(connection: Settings, signal?: AbortSignal, retry = true) {
   const plan = connection.chatgpt
   if (plan) return (messages: readonly Message[]) => planChat(plan, messages, signal)
   const limit = deadline(signal)
-  return (messages: readonly Message[]) => routerChat(connection, messages, limit)
+  return (messages: readonly Message[]) => routerChat(connection, messages, limit, retry)
 }
 
 export function chat(messages: readonly Message[], { connection = useProject.getState(), signal }: ChatOptions = {}) {
@@ -36,10 +36,12 @@ function validate<T>(content: string, schema: z.ZodType<T>) {
 export async function chatJSON<T>(
   messages: readonly Message[],
   schema: z.ZodType<T>,
-  { connection = useProject.getState(), signal, historyLimit }: ChatOptions & { historyLimit?: number } = {},
+  { connection = useProject.getState(), signal, historyLimit, retry = true }: ChatOptions & {
+    historyLimit?: number, retry?: boolean
+  } = {},
 ): Promise<T> {
   // Keep the selected provider and model fixed through a possible JSON correction.
-  const complete = provider(connection, signal)
+  const complete = provider(connection, signal, retry)
   let conversation = messages
   for (let attempt = 0; attempt < 2; attempt++) {
     // Keep the system prompt and count repair messages against the same history limit.
@@ -52,7 +54,7 @@ export async function chatJSON<T>(
       if (containsKey(JSON.stringify(result.data) ?? '', connection.key)) break
       return result.data
     }
-    if (containsKey(result.error, connection.key)) break
+    if (!retry || containsKey(result.error, connection.key)) break
     conversation = [
       ...messages,
       { role: 'assistant', content },

@@ -10,7 +10,8 @@ async page => {
   const accounts = [first, second].map((id, i) => ({ id, label: 'Workspace ' + i, signedIn: true, enabled: true }))
   const blueprint = {
     name: 'Notes', description: 'Take notes', angle: 'Local', difficulty: 1, estimate: 'One day',
-    techStack: [{ name: 'React', reason: 'UI' }], mvpFeatures: ['Save'], optionalFeatures: [], flowchart: '',
+    techStack: [{ name: 'React', reason: 'UI' }], mvpFeatures: ['Save'], optionalFeatures: [],
+    flowchart: 'flowchart TD\n A["Write"] --> B["Save"]',
     skillsShown: ['Forms'], dataModel: [{ entity: 'Note', fields: ['text'] }],
   }
   const critique = { reply: 'Do you need search?', impact: 'Scope', verdict: 'agree', proposal: null }

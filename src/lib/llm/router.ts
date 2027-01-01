@@ -47,7 +47,7 @@ async function httpError(response: Response) {
   return new RouterError('9router returned HTTP ' + status + '. Check the base URL and model configuration.')
 }
 
-async function request({ url, key }: Connection, signal: AbortSignal, body?: string): Promise<unknown> {
+async function request({ url, key }: Connection, signal: AbortSignal, body?: string, retry = true): Promise<unknown> {
   const base = endpoint.safeParse(url)
   if (!base.success) throw new RouterError('Use a local 9router URL on localhost or 127.0.0.1.')
   if (!key.trim()) throw new RouterError('Enter your 9router API key.')
@@ -67,7 +67,7 @@ async function request({ url, key }: Connection, signal: AbortSignal, body?: str
       const response = await fetch(base.data + path, init)
       if (response.ok) return await response.json()
       const retryable = response.status === 429 || (response.status >= 500 && response.status < 600)
-      if (!retryable || attempt >= 2) throw await httpError(response)
+      if (!retry || !retryable || attempt >= 2) throw await httpError(response)
       await response.body?.cancel()
       await backoff(500 * 2 ** attempt, signal)
     }
@@ -98,7 +98,7 @@ const completion = z.object({ choices: z.array(z.object({
   message: z.object({ content: z.string().max(250000).nullable() }).optional(),
 })).min(1) })
 
-export async function complete(connection: ChatConnection, messages: readonly Message[], signal: AbortSignal) {
+export async function complete(connection: ChatConnection, messages: readonly Message[], signal: AbortSignal, retry = true) {
   const model = line.safeParse(connection.model)
   if (!model.success) throw new RouterError('Choose a model or enter a model ID.')
   if (containsKey(model.data, connection.key) || messages.some(m => containsKey(m.content, connection.key))) {
@@ -109,7 +109,7 @@ export async function complete(connection: ChatConnection, messages: readonly Me
     messages: messages.map(({ role, content }) => ({ role, content })),
     stream: false,
   })
-  const result = completion.safeParse(await request(connection, signal, body))
+  const result = completion.safeParse(await request(connection, signal, body, retry))
   const choice = result.data?.choices[0]
   if (choice?.finish_reason === 'length') {
     throw new RouterError('The response was cut off. Shorten your request or choose another model.')

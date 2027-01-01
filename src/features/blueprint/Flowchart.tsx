@@ -1,39 +1,101 @@
 import { useContext, useEffect, useRef, useState } from 'react'
+import { RouterError, type Blueprint } from '../../lib/llm'
+import { run, useProject } from '../../store'
 import { ThemeContext } from '../../theme'
+import { errorMessage, repairFlowchart, replaceFlowchart } from './repairFlowchart'
 import type { flowchartImage } from './renderFlowchart'
 
-export function Flowchart({ source, name }: { source: string, name: string }) {
+function Failure({ blueprint, error }: { blueprint: Blueprint, error: string }) {
+  const busy = useProject(state => state.busy)
+  const [copy, setCopy] = useState('')
+  const [notice, setNotice] = useState('')
+
+  async function copyDetails() {
+    try {
+      await navigator.clipboard.writeText(blueprint.flowchart + '\n\n' + error)
+      setCopy('Copied')
+    } catch {
+      setCopy('Copy failed. Select the source and error to copy them.')
+    }
+  }
+
+  function fix() {
+    setNotice('')
+    run('Fixing flowchart…', async signal => {
+      try {
+        const source = await repairFlowchart(blueprint.flowchart, error, signal)
+        return replaceFlowchart(useProject.getState(), blueprint, source)
+      } catch (failure) {
+        if (!signal.aborted) setNotice(failure instanceof RouterError ? failure.message :
+          'The repair failed validation. The original source is unchanged.')
+        return {}
+      }
+    })
+  }
+
+  return <div className="diagram-failure">
+    <small>Unable to draw this flowchart. Showing Mermaid source.</small>
+    <pre>{blueprint.flowchart || 'No source provided.'}</pre>
+    <details>
+      <summary>Details</summary>
+      <pre>{error}</pre>
+      <button type="button" onClick={copyDetails}>Copy source and error</button>
+      {copy && <small role="status">{copy}</small>}
+    </details>
+    <button type="button" onClick={fix} disabled={!!busy}>Fix flowchart</button>
+    {notice && <small role="alert">{notice}</small>}
+  </div>
+}
+
+type Drawing = Awaited<ReturnType<typeof flowchartImage>> | { error: string }
+
+export function Flowchart({ blueprint }: { blueprint: Blueprint }) {
+  const { name } = blueprint
   const theme = useContext(ThemeContext)
-  const [image, setImage] = useState<Awaited<ReturnType<typeof flowchartImage>>>()
+  const [drawing, setDrawing] = useState<Drawing>()
+  const figure = useRef<HTMLElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     let active = true
-    import('./renderFlowchart').then(({ flowchartImage }) => active ? flowchartImage(source, theme) : null)
-      .catch(() => null)
-      .then(result => { if (active) setImage(result) })
-    return () => { active = false }
-  }, [source, theme])
+    async function draw() {
+      const card = figure.current?.closest('.blueprint')
+      const animations = card?.getAnimations?.({ subtree: true }).filter(animation =>
+        animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime)) ?? []
+      const [{ flowchartImage }] = await Promise.all([
+        import('./renderFlowchart'), document.fonts?.ready,
+        Promise.allSettled(animations.map(animation => animation.finished)),
+      ])
+      if (!active || !figure.current?.isConnected) return
+      const image = await flowchartImage(blueprint.flowchart, theme)
+      if (active) setDrawing(image)
+    }
+    const frame = requestAnimationFrame(() => {
+      draw().catch(error => { if (active) setDrawing({ error: errorMessage(error) }) })
+    })
+    return () => {
+      active = false
+      cancelAnimationFrame(frame)
+    }
+  }, [blueprint, theme])
 
   const alt = 'Flowchart for ' + name
-  return <figure className="diagram">
+  return <figure className="diagram" ref={figure}>
     <figcaption>Flowchart
-      {image && <button type="button" onClick={() => dialog.current?.showModal()}>Full size</button>}
+      {drawing && 'src' in drawing && <button type="button" onClick={() => dialog.current?.showModal()}>Full size</button>}
     </figcaption>
-    {image === undefined ? <small role="status">Drawing flowchart…</small>
-      : image ? <>
-          <img {...image} alt={alt} onError={() => setImage(null)}/>
+    {!drawing ? <small role="status">Drawing flowchart…</small>
+      : 'error' in drawing ? <Failure blueprint={blueprint} error={drawing.error}/>
+      : <>
+          <img {...drawing} alt={alt} onError={() => setDrawing(current => current === drawing
+            ? { error: 'The browser could not decode the SVG image returned by Mermaid.' } : current)}/>
           <dialog ref={dialog} aria-label={alt}>
             <div>
               <strong>{name}</strong>
               <button type="button" onClick={() => dialog.current?.close()}>Close</button>
             </div>
-            <div className="overflow-auto"><img {...image} alt={alt}/></div>
+            <div className="overflow-auto"><img {...drawing} alt={alt}/></div>
           </dialog>
-        </>
-        : <div>
-          <small>Unable to draw this flowchart. Showing Mermaid source.</small>
-          <pre>{source || 'No source provided.'}</pre>
-        </div>}
+        </>}
   </figure>
 }

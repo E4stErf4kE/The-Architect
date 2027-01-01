@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { drafts, projects, saveProject } from '../../lib/db'
 import { blankProject, lock, update, useProject } from '../../store'
 import { decide, type Review } from '../discuss/review'
+import { replaceFlowchart } from '../blueprint/repairFlowchart'
 import { toggleCheck } from '../prompts/generate'
 import { openProject, restoreWorkspace, watchProjects } from './projects'
 
@@ -61,6 +62,22 @@ it('restores the plan, ticks and review identities without credentials or a runn
   decide(state.messages[0] as Review, 'undone')
   expect(useProject.getState().selected).toBe(state.options[0])
   expect(useProject.getState().prompts).toEqual([])
+})
+
+it('saves manual flowchart fixes without breaking shared review references or clearing prompts', () => {
+  update(project)
+  update(replaceFlowchart(useProject.getState(), base, 'flowchart TD\n A --> B'))
+  update(replaceFlowchart(useProject.getState(), selected, 'flowchart TD\n A --> C'))
+  const saved = structuredClone(vi.mocked(saveProject).mock.calls[2][0])
+  update(openProject(saved))
+  const state = useProject.getState()
+  const entry = state.messages[0] as Review
+  expect(entry.base).toBe(state.options[0])
+  expect(entry.proposal).toBe(state.selected)
+  expect(state.selected?.flowchart).toBe('flowchart TD\n A --> C')
+  expect(state.prompts).toEqual(project.prompts)
+  decide(entry, 'undone')
+  expect(useProject.getState().selected?.flowchart).toBe('flowchart TD\n A --> B')
 })
 
 it('opens only project fields and detaches a fresh draft without overwriting the previous project', () => {

@@ -2,9 +2,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { chatJSON, defaultUrl, proposalsFor, type Blueprint } from '../../lib/llm'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
+import { update, useProject } from '../../store'
 import { BlueprintCard, BlueprintDetails } from './BlueprintCard'
-import { blueprintMessages } from './prompt'
-import { flowchartImage } from './renderFlowchart'
+import { checkFlowchart } from './repairFlowchart'
+import { blueprintMessages, FLOWCHART_RULES } from './prompt'
+import { flowchartImage, parseFlowchart } from './renderFlowchart'
 
 const pos: Blueprint = {
   name: 'Shop POS',
@@ -20,7 +22,10 @@ const pos: Blueprint = {
   dataModel: [{ entity: 'Sale', fields: ['id', 'amount'] }],
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  update(useProject.getInitialState(), true)
+})
 
 it('requests three to five blueprints by default and discards extras', () => {
   expect(blueprintMessages('Aplikasi POS', '', [])[0].content).toContain('3 to 5 blueprints')
@@ -37,6 +42,7 @@ it.each([1, 2, 3, 4, 5] as const)('requests and validates exactly %i blueprints'
   expect(system.content).toContain('exactly ' + count + ' blueprint')
   expect(system.content).not.toContain('3 to 5')
   expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
+  expect(system.content).toContain(FLOWCHART_RULES)
   const expected = Array.from({ length: count }, (_, i) => ({ ...pos, name: 'POS ' + i }))
   const proposals = proposalsFor(count)
   expect(proposals.parse({ blueprints: [...expected, null, pos] }).blueprints).toEqual(expected)
@@ -92,9 +98,63 @@ it('keeps complete cards when one flowchart is broken, without requesting JSON r
   })
   expect(fetch).toHaveBeenCalledOnce()
   expect(result.blueprints).toEqual([pos, broken])
-  const [valid, invalid] = await Promise.all(result.blueprints.map(card => flowchartImage(card.flowchart)))
-  expect(valid?.src).toMatch(/^data:image\/svg\+xml/)
-  expect(invalid).toBeNull()
+  expect((await flowchartImage(pos.flowchart)).src).toMatch(/^data:image\/svg\+xml/)
+  await expect(flowchartImage(broken.flowchart)).rejects.toThrow(/Unclosed node label/)
+})
+
+const parentheses = 'flowchart TD\n  A["Start"] -->|Yes (accept)| B["Finish"]'
+const keyword = 'flowchart TD\n  A["Start"] --> end["Finish"]'
+const valid = 'flowchart TD\n  A["Start"] -->|"Yes (accept)"| B["Finish"]'
+
+it.each([
+  [parentheses, /got `\(`/],
+  [keyword, /`end` is a keyword/],
+] as const)('repairs just the invalid chart once and renders the result: %s', async (flowchart, diagnostic) => {
+  const broken = { ...pos, flowchart }
+  await expect(parseFlowchart(flowchart)).rejects.toThrow(diagnostic)
+  await expect(flowchartImage(flowchart)).rejects.toThrow(diagnostic)
+  update({ key: 'local-test-credential', model: 'demo' })
+  const content = JSON.stringify({ flowchart: valid, name: 'Ignore this' })
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ choices: [{ message: { content } }] }))
+  vi.stubGlobal('fetch', fetch)
+  const result = await checkFlowchart(broken, new AbortController().signal)
+  expect(fetch).toHaveBeenCalledOnce()
+  const messages = JSON.parse(fetch.mock.calls[0][1].body).messages
+  expect(messages).toHaveLength(2)
+  expect(messages[0].content.endsWith(LOCAL_SCOPE)).toBe(true)
+  expect(messages[0].content).toContain(FLOWCHART_RULES)
+  expect(JSON.stringify(messages)).not.toContain(pos.name)
+  expect(JSON.parse(messages[1].content)).toEqual({ flowchart, error: expect.stringMatching(diagnostic) })
+  expect(result).toEqual({ ...pos, flowchart: valid })
+  expect(decodeURIComponent((await flowchartImage(result.flowchart)).src)).toContain('Yes (accept)')
+})
+
+it('parses and draws a valid chart without a repair request', async () => {
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  const card = { ...pos, flowchart: valid }
+  expect(await checkFlowchart(card, new AbortController().signal)).toBe(card)
+  expect((await flowchartImage(valid)).width).toBeGreaterThan(0)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it('does not start a repair when generation is cancelled', async () => {
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  const signal = AbortSignal.abort()
+  await expect(checkFlowchart({ ...pos, flowchart: keyword }, signal)).rejects.toBe(signal.reason)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it.each(['invalid JSON', 'invalid chart', 'HTTP 429'])('keeps the original after one failed repair (%s)', async failure => {
+  const broken = { ...pos, flowchart: parentheses }
+  update({ key: 'local-test-credential', model: 'demo' })
+  const content = failure === 'invalid JSON' ? 'Oops' : JSON.stringify({ flowchart: keyword })
+  const fetch = vi.fn().mockResolvedValueOnce(failure === 'HTTP 429' ? new Response(null, { status: 429 })
+    : Response.json({ choices: [{ message: { content } }] }))
+  vi.stubGlobal('fetch', fetch)
+  expect(await checkFlowchart(broken, new AbortController().signal)).toBe(broken)
+  expect(fetch).toHaveBeenCalledOnce()
 })
 
 it('starts with a compact summary and mounts the flowchart and complete details only on expansion', () => {
@@ -130,7 +190,11 @@ it('renders independent light and dark Mermaid images for the same open chart', 
   expect(decodeURIComponent(light!.src)).toContain('#ffffff')
   const svg = decodeURIComponent(dark!.src)
   for (const color of colors) expect(svg).toContain(color)
-  expect(await flowchartImage(source, 'light')).toEqual(light)
+  const again = await flowchartImage(source, 'light')
+  const ids = [light, dark, again].map(image => decodeURIComponent(image.src).match(/<svg [^>]*id="([^"]+)"/)?.[1])
+  expect(new Set(ids).size).toBe(3)
+  expect(again.width).toBe(light.width)
+  expect(decodeURIComponent(again.src)).toContain('#ffffff')
 })
 
 it('keeps chart style overrides from replacing dark colors or changing labels', async () => {
@@ -161,7 +225,9 @@ it('keeps HTML in AI card text and Mermaid labels inert', async () => {
 
 it('falls back for unsupported diagrams, embedded directives and more than 12 nodes', async () => {
   const nodes = Array.from({ length: 13 }, (_, i) => 'N' + i).join(' --> ')
-  expect(await flowchartImage('sequenceDiagram\n A->>B: Hello')).toBeNull()
-  expect(await flowchartImage('flowchart TD\n%%{init: {}}%%\n A --> B')).toBeNull()
-  expect(await flowchartImage('flowchart TD\n' + nodes)).toBeNull()
+  for (const check of [parseFlowchart, flowchartImage]) {
+    await expect(check('sequenceDiagram\n A->>B: Hello')).rejects.toThrow(/flowchart TD/)
+    await expect(check('flowchart TD\n%%{init: {}}%%\n A --> B')).rejects.toThrow(/directives/)
+    await expect(check('flowchart TD\n' + nodes)).rejects.toThrow(/Node limit exceeded/)
+  }
 })

@@ -38,18 +38,23 @@ function applyDarkColors(svg: string, colors: ReturnType<typeof darkColors>) {
   })
 }
 
+function checkSource(source: string) {
+  if (!/^flowchart\s+TD\b/.test(source)) throw new Error('The diagram must start with flowchart TD.')
+  if (/%%\s*\{/.test(source)) throw new Error('Embedded Mermaid configuration directives are disabled.')
+}
+
+export async function parseFlowchart(source: string) {
+  checkSource(source)
+  await mermaid.parse(source)
+}
+
 export async function flowchartImage(source: string, theme: Theme = 'light') {
-  // Only accept top-down flowcharts, without embedded configuration directives.
-  if (!/^flowchart\s+TD\b/.test(source) || /%%\s*\{/.test(source)) return null
-  try {
-    const dark = theme === 'dark' ? darkColors() : null
-    const { svg, width, height } = await mermaid.render('blueprint-flow', source, {
-      config: { themeVariables: dark ?? lightColors },
-    })
-    // An image keeps diagram links, styles and event handlers outside the app DOM.
-    const image = dark ? applyDarkColors(svg, dark) : svg
-    return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image), width, height }
-  } catch {
-    return null
-  }
+  checkSource(source)
+  const dark = theme === 'dark' ? darkColors() : null
+  const { svg, width, height } = await mermaid.render('blueprint-' + crypto.randomUUID(), source, {
+    config: { themeVariables: dark ?? lightColors },
+  })
+  // An image keeps diagram links, styles and event handlers outside the app DOM.
+  const image = dark ? applyDarkColors(svg, dark) : svg
+  return { src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image), width, height }
 }

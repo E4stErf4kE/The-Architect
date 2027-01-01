@@ -38,12 +38,14 @@ The browser checks whether 9router allows the app to send a request across ports
 
 ## How a design becomes prompts
 
-1. **Idea** sends the brief, preferences and requested count. The app shows validated blueprints as compact cards. It loads Mermaid, the diagram renderer, only when you expand a card.
+1. **Idea** sends the brief, preferences and requested count. The app checks each flowchart with Mermaid before showing the compact cards. It draws a diagram when you expand its card.
 2. **Discuss** starts with the chosen blueprint. The reviewer sees the current version and up to ten recent messages. A proposal changes the design only when you click **Apply**. **Undo** restores its previous version.
 3. **Finalize** sends the idea and approved blueprint to the planner. Discussion messages stay out of this request. The planner returns ordered titles and goals.
 4. **Prompts** asks the writer for one step at a time. The app saves completed steps and checklist progress so it can skip them on resume. It builds `PROMPTS.md` from the results and `AGENTS.md` from a [local template](src/features/prompts/downloads.ts).
 
-The blueprint generator, reviewer, planner and writer all end their system instructions with the same [local scope](src/lib/llm/scope.ts). For the first step, the app also gives the writer the project’s `AGENTS.md` rules. Generated projects should run locally and keep a working production build, environment-based settings and a safe `.env.example`. The rules explicitly exclude setting up deployment.
+When a blueprint is generated or a proposal is applied, an invalid diagram gets one repair request. Only the flowchart source and diagnostic go to the selected model. The app checks the replacement with Mermaid before using it. Opening a saved project never starts a repair. Expand **Details** to copy the source and error or click **Fix flowchart** to request another repair.
+
+The blueprint generator, reviewer, flowchart repair, planner and writer all end their system instructions with the same [local scope](src/lib/llm/scope.ts). For the first step, the app also gives the writer the project’s `AGENTS.md` rules. Generated projects should run locally and keep a working production build, environment-based settings and a safe `.env.example`. The rules explicitly exclude setting up deployment.
 
 ## Why PBKDF2 and AES-GCM
 
