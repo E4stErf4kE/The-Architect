@@ -7,7 +7,11 @@ The Architect turns a project idea into a sequence of prompts for a coding agent
 - **Prompts and manual checks** — Each step has an English prompt. The app asks for 3–7 checks in the blueprint’s language. Copy a single prompt or download the full sequence as Markdown.
 - **History and dark mode** — Resume projects in the same browser. The theme follows your system until you toggle **Dark mode**.
 
-Generated projects run locally and stay ready to deploy later. That means environment-based configuration, a safe `.env.example` and a working production build. Deployment and hosting are outside the scope of the generated steps. Keep The Architect itself on localhost. 9router rejects browser preflight requests from non-localhost origins.
+**Build locally. Design for portability. Deploy when ready.**
+
+The Architect plans a project you can build and test locally. The steps should fit the design you approve. A static site can stay simple. An offline app should still work without a connection. A database-backed app should include instructions for configuration, initialization and migrations. The final step asks the coding agent to verify the README from a clean setup and document development assumptions and known production limitations.
+
+Deployment is a separate decision. The Architect does not provision infrastructure, deploy projects or certify readiness for deployment or production. Keep The Architect itself on localhost. 9router rejects browser preflight requests from non-localhost origins.
 
 ## Requirements
 
@@ -55,7 +59,9 @@ Choose **9router** in Settings. Keep `http://localhost:20128/v1` as the base URL
 1. **Settings** — You can return here to change the provider or model. Click **Save & continue** to use your selection for subsequent requests.
 2. **Idea** — Enter `Aplikasi POS`, set **Blueprints** to **2** and click **Generate blueprints**. Compare the two cards. Click **Show more** for details, then **Choose** on the design you want.
 3. **Discuss** — Read the initial review. Try asking “What happens if two cashiers sell the last item at the same time?” Click **Send**. If the reviewer proposes changes, choose **Apply** or **Reject**. Click **Finalize** when you’re satisfied.
-4. **Prompts** — Wait for **All prompts ready**. Review the steps, from project setup through local run instructions. There should be no deployment step. Download **AGENTS.md** for the new project’s root and **PROMPTS.md** for the full plan. Use **Copy** to give your agent just the first prompt. After it finishes, run the checks under **How to check** and tick them off before continuing.
+4. **Prompts** — Wait for **All prompts ready**. Compare the steps with your approved blueprint. There should be no deployment step. Download **AGENTS.md** for the new project’s root and **PROMPTS.md** for the full plan. Use **Copy** to give your agent just the first prompt. After it finishes, run the checks under **How to check** and tick them off before continuing.
+
+For example, if you chose offline checkout, disconnect the test device, record a sale and reopen the app. Verify that the sale appears exactly once. If the project has a production build or desktop package, run the documented command and try the result locally. The checkboxes record your progress. The Architect never runs generated commands.
 
 ### If a step stalls
 

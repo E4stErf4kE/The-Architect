@@ -45,7 +45,15 @@ The browser checks whether 9router allows the app to send a request across ports
 
 When a blueprint is generated or a proposal is applied, an invalid diagram gets one repair request. Only the flowchart source and diagnostic go to the selected model. The app checks the replacement with Mermaid before using it. Opening a saved project never starts a repair. Expand **Details** to copy the source and error or click **Fix flowchart** to request another repair.
 
-The blueprint generator, reviewer, flowchart repair, planner and writer all end their system instructions with the same [local scope](src/lib/llm/scope.ts). For the first step, the app also gives the writer the project’s `AGENTS.md` rules. Generated projects should run locally and keep a working production build, environment-based settings and a safe `.env.example`. The rules explicitly exclude setting up deployment.
+### How design decisions reach the coding agent
+
+Both providers receive the same [development rules](src/lib/llm/scope.ts). The blueprint generator, reviewer, flowchart repair, planner, prompt writer and checklist writer end their system instructions with `LOCAL_SCOPE`. The downloaded `AGENTS.md` includes the shared `PROJECT_RULES`. The first writing request includes that exact file so the setup step can reproduce it.
+
+- **Comparison and review** use the existing angle, tool reasons and feature fields to capture tradeoffs and constraints. A decision must be in the chosen blueprint or an applied proposal to reach the planner. Apply and Undo clear the old plan. Comments, rejected alternatives and pending proposals stay out of planning.
+- **Planning and writing** use the approved blueprint as the authority when the original idea or a planned step conflicts with it. Each writing request includes the blueprint, ordered goals and current step. The [writers](src/features/prompts/generate.ts) ask for local actions with observable outcomes. The final README step covers reproducible setup, local use, tests, relevant builds or packaging, and known limitations.
+- **Generate checks** sends the saved prompt, step title and goal, and the approved description, angle, stack, MVP features and data model. It omits the discussion, diagram and other steps. Completed prompts stay unchanged on resume. `PROMPTS.md` preserves the saved prompt text and checklist progress.
+
+Running locally is a requirement for development. Portability means keeping environment-specific details separate from application logic so a future move does not require a redesign. The guidance adapts to the target platform and calls for a safe `.env.example` only when environment variables are used. It excludes deployment and operations. The app validates response structure and warns about some deployment commands, but only a person reviewing the project can confirm that the implementation follows the approved design. A passing local build alone cannot establish deployment or production readiness.
 
 ## Why PBKDF2 and AES-GCM
 
