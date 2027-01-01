@@ -11,7 +11,8 @@ The server writes **`~/.the-architect/credentials.json`** under the operating sy
 - Processes running as your OS user, administrators, malware, backup tools and anyone with access to your profile, disk or process memory may read credentials. Other users may also have access if directory permissions are too broad. Never upload the file or include it in a bug report.
 - The browser receives account labels, opaque local IDs, available models and completed replies. OAuth tokens stay in the server process and its credential file. The app uses fixed error messages and disables SDK logs. Avoid sharing OAuth redirect URLs, network traces or memory dumps.
 - A malicious extension, injected script or another person using the same computer could use an active session to spend plan usage or read project text. Local software can imitate browser headers. Loopback and origin checks do not authenticate the OS user. Browser profiles on the same machine can access the running server’s saved accounts.
-- **Settings → ChatGPT → Sign out** stops work, clears the selected account’s tokens locally and attempts to revoke the renewable session. It retains the host and account registration for future sign-ins. If revocation fails or credentials may have leaked, disconnect the app in ChatGPT Settings and [review usage](https://chatgpt.com/settings/usage). Clearing browser data alone leaves the credential file intact. See [OpenAI’s account and session guidance](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions).
+- **Settings → ChatGPT → Sign out** stops work, clears the selected account’s tokens in memory, updates the credential file and attempts to revoke the renewable session. It retains the host and account registration for future sign-ins. If saving fails, credentials may remain on disk. The app still attempts revocation and warns you. Check file permissions, disconnect the app in ChatGPT Settings and [review usage](https://chatgpt.com/settings/usage) if either operation fails. Clearing browser data alone leaves the credential file intact. See [OpenAI’s account and session guidance](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions).
+- Concurrent requests for one registration share a token renewal. Cancelling an individual request leaves renewal running for up to 30 seconds. Sign-out cancels it. A new sign-in becomes available after the credential file is replaced. A failed rotation write disables that grant in memory and may require signing in again.
 
 ## 9router and browser storage
 
@@ -40,6 +41,9 @@ Run `npm test`, `npm audit` and `npm run build`, then start `npm start`. To repe
 playwright-cli -s=security open http://localhost:4173/ --browser=msedge
 playwright-cli -s=security run-code --filename=tests/security.preview.js
 playwright-cli -s=security run-code --filename=tests/chatgpt.preview.js
+playwright-cli -s=security run-code --filename=tests/dropdown.preview.js
+playwright-cli -s=security run-code --filename=tests/flowchart.preview.js
+playwright-cli -s=security run-code --filename=tests/recovery.preview.js
 playwright-cli -s=security close
 ```
 
@@ -54,5 +58,6 @@ git log --all --format=%B | gitleaks stdin --redact=100
 
 - **XSS or a malicious browser extension can still read the API key while it is unlocked.** Lock or reload when finished. Revoke a suspected exposed key in 9router. Deleting the local copy does not revoke it.
 - Project text and downloads are unencrypted. The checks target the current key and cannot recognize every encoding, partial secret or unrelated credential. Keep secrets out of prompts, notes and messages. Review generated instructions before giving them to a coding agent.
+- The reviewer keeps generated blueprint text in user data. Project fields, past replies, diagrams and exported prompts can still contain misleading instructions. Check manual actions and commands before passing them to an agent. Deployment warnings cover only a few command patterns.
 - The policy permits inline styles, data images and loopback connections on any port. It cannot authenticate the local service. Use a trusted 9router instance and review its own logging and forwarding settings. The browser tests did not use a live provider.
 - Dependency advisories and secret scanners can miss issues. The history scan above covers commits reachable from local refs. It cannot check other clones, remote-only refs or external logs.

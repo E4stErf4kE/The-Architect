@@ -3,7 +3,7 @@
 The Architect turns a project idea into a sequence of prompts for a coding agent. Compare designs, ask an AI reviewer to challenge your choices, then give your agent one step at a time. You decide what to build and check the results yourself.
 
 - **Blueprints** — Choose an exact count from 1 to 5 or let **Auto** suggest 3–5. Compact cards show the approach, difficulty, estimated time and main tools. Expand a card to inspect features, the data model and a flowchart.
-- **Critical discussion** — Ask about tradeoffs, apply or reject a proposed change, or undo an earlier decision. Only the approved design goes into the plan.
+- **Critical discussion** — Ask about tradeoffs, apply or reject a proposed change, or undo an earlier decision. The approved blueprint takes priority over the original brief. Apply a change to include it in the plan.
 - **Prompts and manual checks** — Each step has an English prompt. The app asks for 3–7 checks in the blueprint’s language. Copy a single prompt or download the full sequence as Markdown.
 - **History and dark mode** — Resume projects in the same browser. The theme follows your system until you toggle **Dark mode**.
 
@@ -37,7 +37,7 @@ Open [http://localhost:4173](http://localhost:4173). Keep the terminal open. Run
 
 1. Select **ChatGPT** and click **Continue with ChatGPT**. Sign in on OpenAI’s page, choose your workspace and allow The Architect to use your plan. You don’t need 9router or an API key.
 2. After returning to the app, choose a model and click **Save & continue**. On later visits, select your saved account. To use another workspace, select **Add an account or workspace**. The models refresh for that account.
-3. Blueprints, reviews and prompts use your plan or available credits. A project can make several requests, including one per writing step. [Manage usage](https://chatgpt.com/settings/usage) shows applicable limits. The app stops on a usage limit and never switches accounts or providers automatically.
+3. Blueprints, reviews and prompts use your plan or available credits. Each new plan can contain up to 50 writing steps, with one request per step. JSON corrections, diagram repairs and requested regenerations can add calls. [Manage usage](https://chatgpt.com/settings/usage) shows applicable limits. A usage error pauses writing. The app never switches accounts or providers automatically.
 
 To **sign out**, go to **Settings → ChatGPT**, select the account and click **Sign out**. This removes the account from the picker, clears its local tokens and requests revocation. The account label, registration and project history stay on your machine. Closing a tab or stopping the server leaves the sign-in saved. If revocation cannot be confirmed, disconnect the app in ChatGPT Settings.
 
@@ -69,7 +69,7 @@ For example, if you chose offline checkout, disconnect the test device, record a
 - If **Load models** works but **Test connection** fails, check the 9router key and the provider connection. Listing models can succeed even when chat requests fail.
 - If you see **Generation paused**, click **Resume**. The app skips completed prompts and retries missing ones. You can also pause with **Cancel** and resume later.
 - If a prompt arrives without usable checks, the app saves it and continues. Click **Generate checks** under that prompt to request just the checklist. You can copy or download the prompt without checks.
-- A warning under a prompt flags a possible deployment command. Review it before using the prompt. The warning runs locally and never pauses generation or blocks downloads. **Regenerate** replaces one prompt and resets its checks.
+- A warning under a prompt flags some possible deployment commands in the prompt or checks. Review every step before using it. The warning runs locally and never pauses generation or blocks downloads. **Regenerate** replaces one prompt and resets its checks on success.
 
 ## Screenshots
 
@@ -94,6 +94,8 @@ The browser derives a key from your passphrase with PBKDF2 and uses AES-GCM to e
 - Use a long, unique passphrase. A malicious extension or injected script could read the unlocked key. Revoke an exposed key in 9router.
 - If you forget the passphrase, click **Delete key** on the unlock screen and reconnect. This clears the saved connection and leaves your projects intact. The key remains valid in 9router.
 - Drafts, project history and Markdown downloads are **unencrypted**. Keep secrets out of ideas, discussions and prompts. Clearing site data removes the browser’s saved copy.
+- Before you choose a blueprint, the browser saves the idea, experience level, target skills and count. Unchosen cards alone and unsent feedback do not survive a reload. After selection, the browser also saves the options, discussion and generated steps. Use one tab per project to avoid overwriting changes. Wait for saves to finish before closing.
+- The reviewer and prompt writer receive the original idea along with the approved design. Review the provider selection before resuming a project with a different account or provider.
 
 See [Architecture](ARCHITECTURE.md) for the design and [Security](SECURITY.md) for limitations and verification steps.
 

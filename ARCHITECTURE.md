@@ -39,7 +39,7 @@ The browser checks whether 9router allows the app to send a request across ports
 ## How a design becomes prompts
 
 1. **Idea** sends the brief, preferences and requested count. The app checks each flowchart with Mermaid before showing the compact cards. It draws a diagram when you expand its card.
-2. **Discuss** starts with the chosen blueprint. The reviewer sees the current version and up to ten recent messages. A proposal changes the design only when you click **Apply**. **Undo** restores its previous version.
+2. **Discuss** starts with the chosen blueprint. The latest user turn contains the original idea, current approved blueprint and any new feedback as JSON. The reviewer sees up to ten non-system messages, including correction turns. The system message contains no generated project text. A proposal changes the design only when you click **Apply**. **Undo** restores its previous version.
 3. **Finalize** sends the idea and approved blueprint to the planner. Discussion messages stay out of this request. The planner returns ordered titles and goals.
 4. **Prompts** asks the writer for one step at a time. The app saves completed steps and checklist progress so it can skip them on resume. It builds `PROMPTS.md` from the results and `AGENTS.md` from a [local template](src/features/prompts/downloads.ts).
 
@@ -50,10 +50,16 @@ When a blueprint is generated or a proposal is applied, an invalid diagram gets 
 Both providers receive the same [development rules](src/lib/llm/scope.ts). The blueprint generator, reviewer, flowchart repair, planner, prompt writer and checklist writer end their system instructions with `LOCAL_SCOPE`. The downloaded `AGENTS.md` includes the shared `PROJECT_RULES`. The first writing request includes that exact file so the setup step can reproduce it.
 
 - **Comparison and review** use the existing angle, tool reasons and feature fields to capture tradeoffs and constraints. A decision must be in the chosen blueprint or an applied proposal to reach the planner. Apply and Undo clear the old plan. Comments, rejected alternatives and pending proposals stay out of planning.
-- **Planning and writing** use the approved blueprint as the authority when the original idea or a planned step conflicts with it. Each writing request includes the blueprint, ordered goals and current step. The [writers](src/features/prompts/generate.ts) ask for local actions with observable outcomes. The final README step covers reproducible setup, local use, tests, relevant builds or packaging, and known limitations.
+- **Planning and writing** use the approved blueprint as the authority when the original idea or a planned step conflicts with it. Each writing request includes the idea, blueprint, ordered goals and current step. New plans have a 50-step limit because each step triggers a separate request. Older plans remain resumable. The [writers](src/features/prompts/generate.ts) ask for local actions with observable outcomes. The first step covers setup and AGENTS.md. The final README step covers reproducible setup, local use, tests, relevant builds or packaging, and known limitations. A single step has both duties.
 - **Generate checks** sends the saved prompt, step title and goal, and the approved description, angle, stack, MVP features and data model. It omits the discussion, diagram and other steps. Completed prompts stay unchanged on resume. `PROMPTS.md` preserves the saved prompt text and checklist progress.
 
 Running locally is a requirement for development. Portability means keeping environment-specific details separate from application logic so a future move does not require a redesign. The guidance adapts to the target platform and calls for a safe `.env.example` only when environment variables are used. It excludes deployment and operations. The app validates response structure and warns about some deployment commands, but only a person reviewing the project can confirm that the implementation follows the approved design. A passing local build alone cannot establish deployment or production readiness.
+
+## Restoring projects
+
+The [project watcher](src/features/history/projects.ts) saves preferences with an unselected draft and still accepts older idea-only drafts. Selecting a blueprint starts a history record. A Dexie transaction writes the entire project and its draft pointer together. Approval, Undo and Continue rely on shared object references within that record. The app validates the stored shape and retains the original structured clone to preserve those references. History skips unreadable records and reports them. A broken current record falls back to its draft when available.
+
+Only the latest write can update the save warning. A pending transaction requests a browser warning on unload. Browsers can still close before a transaction completes. Simultaneous edits in different tabs have no conflict resolution.
 
 ## Why PBKDF2 and AES-GCM
 
