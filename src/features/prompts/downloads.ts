@@ -8,7 +8,7 @@ export const agentsMarkdown = `# Project instructions
 The design goal is a project that runs locally, stays ready to deploy and must not set up deployment.
 
 ${PROJECT_RULES}
-- Bind development servers to localhost. If a step conflicts with the approved architecture, flag it before changing the design.
+- If a step conflicts with the approved architecture, flag it before changing the design.
 - Complete only the requested step, check its acceptance criteria, commit and stop.
 `
 

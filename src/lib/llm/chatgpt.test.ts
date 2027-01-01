@@ -52,7 +52,8 @@ it('routes blueprints, discussion, planning and writing through the same selecte
     expect(body.messages[0].content.endsWith(LOCAL_SCOPE)).toBe(true)
   }
   expect(JSON.parse(String(mock.mock.calls[2][1]?.body)).messages.slice(1)).toEqual([
-    { role: 'assistant', content: critique.reply }, { role: 'user', content: 'Ten' },
+    { role: 'assistant', content: critique.reply },
+    { role: 'user', content: JSON.stringify({ idea: 'Notes', blueprint: selected, feedback: 'Ten' }) },
   ])
 })
 

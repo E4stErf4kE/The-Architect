@@ -1,11 +1,14 @@
 import { z } from '../../lib/zod'
 import { RouterError } from '../../lib/llm'
 
+// Each new step triggers a separate writer request with the plan as context.
+export const maxSteps = 50
+export const plannedStep = z.object({
+  title: z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/),
+  goal: z.string().trim().min(1).max(12000),
+})
 export const plan = z.object({
-  steps: z.array(z.object({
-    title: z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/),
-    goal: z.string().trim().min(1).max(12000),
-  })).min(1),
+  steps: z.array(plannedStep).min(1).max(maxSteps),
 })
 
 export type Check = { text: string, done: boolean }

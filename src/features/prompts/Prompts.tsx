@@ -57,8 +57,9 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
     {error && !writing && <ConnectionError message={error} previous={!!result}/>}
     {result && <>
       <pre>{result.prompt}</pre>
-      {hasDeploymentCommand(result.prompt) && <small className="scope-warning" role="note">
-        Review the deployment command in this prompt before using it.
+      {(hasDeploymentCommand(result.prompt) || result.checks.some(check => hasDeploymentCommand(check.text))) &&
+      <small className="scope-warning" role="note">
+        Review the possible deployment command in this prompt or its checks before proceeding.
       </small>}
       {result.checks.length ? <fieldset className="checks">
         <legend>How to check <small>{result.checks.filter(check => check.done).length} / {result.checks.length}</small></legend>

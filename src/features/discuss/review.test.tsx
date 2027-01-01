@@ -57,8 +57,10 @@ it('opens with a critical same-language review and ignores an unchanged proposal
   expect(system.content).toContain('Never draw tables with other characters.')
   expect(system.content).toContain(FLOWCHART_RULES)
   expect(system.content).toContain('"proposal":null')
-  expect(system.content.endsWith(JSON.stringify(pos) + '\n\n' + LOCAL_SCOPE)).toBe(true)
-  expect(user.content).toContain('Aplikasi kasir')
+  expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
+  expect(system.content).not.toContain(pos.name)
+  expect(user.role).toBe('user')
+  expect(JSON.parse(user.content)).toEqual({ idea: 'Aplikasi kasir', blueprint: pos })
   expect(messages).toEqual([{ ...alternative, proposal: null }])
 })
 
@@ -90,11 +92,14 @@ it('sends the approved version and at most ten recent messages, even when repair
   expect(fetch).toHaveBeenCalledTimes(2)
   for (const [index, [, request]] of fetch.mock.calls.entries()) {
     const [system, ...chat]: Message[] = JSON.parse(request.body).messages
-    expect(system.content.endsWith(JSON.stringify(audit) + '\n\n' + LOCAL_SCOPE)).toBe(true)
+    expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
+    expect(system.content).not.toContain(audit.name)
     expect(system.content).toContain('omit those tasks even if the user insists')
     expect(chat).toHaveLength(10)
     expect(chat[0].content).toBe(index ? 'question 6' : 'question 4')
-    expect(chat).toContainEqual({ role: 'user', content: 'Deploy it to a VPS' })
+    const latest = chat[index ? 7 : 9]
+    expect(latest.role).toBe('user')
+    expect(JSON.parse(latest.content)).toEqual({ idea: 'Shop POS', blueprint: audit, feedback: 'Deploy it to a VPS' })
     expect(chat[1]).toEqual({ role: 'assistant', content: expect.stringContaining('Proposal applied') })
   }
 })

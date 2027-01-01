@@ -42,6 +42,17 @@ it('validates ordered step structure without filtering the subject or fixing a s
   }
 })
 
+it('rejects excessive automatic writing before sending any step for either malformed plan', async () => {
+  const content = JSON.stringify({ steps: Array(51).fill(steps[0]) })
+  const fetch = vi.fn(async () => completion(content))
+  vi.stubGlobal('fetch', fetch)
+  await generatePrompts()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(state().prompts).toEqual([])
+  expect(state().error).toMatch(/invalid response/)
+  expect(state().busy).toBe('')
+})
+
 it('shares conditional portability rules with the coding agent without flagging them as deployment commands', () => {
   expect(LOCAL_SCOPE).toContain(PROJECT_RULES)
   expect(agentsMarkdown).toContain(PROJECT_RULES)
@@ -51,6 +62,17 @@ it('shares conditional portability rules with the coding agent without flagging 
   expect(PROJECT_RULES).toContain('Do not set up or run deployment')
   expect(PROJECT_RULES).toContain('Never claim deployment or production readiness without implementing and verifying')
   expect(hasDeploymentCommand(agentsMarkdown)).toBe(false)
+  expect(agentsMarkdown).not.toContain('Bind development servers to localhost.')
+  expect(agentsMarkdown).toContain('configurable service URLs')
+})
+
+it('also warns about commands found only in manual checks, preserving the instructions', () => {
+  const result = parseAnswer('Review the local build.\n===CHECKS===\nRun tests\nRun vercel deploy\nRead output')
+  const step = { ...steps[0], result }
+  const html = renderToStaticMarkup(<PromptCard step={step} index={0}/>)
+  expect(html).toContain('deployment command')
+  expect(html).toContain('Run vercel deploy')
+  expect(promptsMarkdown([step])).toContain('Run vercel deploy')
 })
 
 it('finishes a local MySQL POS plan with one call per prompt and no scope warnings', async () => {
@@ -132,6 +154,10 @@ it('opens Prompts immediately, plans once, then writes in order with scoped cont
       expect(system.content).toMatch(/^You write prompts.*English.*===CHECKS===.*same language/)
       expect(system.content).toContain('The approved blueprint takes precedence over the plan')
       expect(system.content).toContain('observable expected result')
+      expect(context.idea).toBe('Catatan')
+      expect(system.content).toContain('Keep optional features out of the MVP')
+      expect(system.content).toContain('final step')
+      expect(system.content).toContain('AGENTS.md')
       expect(context).toMatchObject({ plan: { steps }, stepNumber: i, step: steps[i - 1] })
       expect(context.plan.steps).toEqual(steps)
       if (i === 1) expect(context.agents).toContain(agentsMarkdown)
