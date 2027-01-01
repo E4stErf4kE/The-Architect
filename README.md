@@ -35,7 +35,7 @@ Open [http://localhost:4173](http://localhost:4173). Keep the terminal open. Run
 2. After returning to the app, choose a model and click **Save & continue**. On later visits, select your saved account. To use another workspace, select **Add an account or workspace**. The models refresh for that account.
 3. Blueprints, reviews and prompts use your plan or available credits. A project can make several requests, including one per writing step. [Manage usage](https://chatgpt.com/settings/usage) shows applicable limits. The app stops on a usage limit and never switches accounts or providers automatically.
 
-To **sign out**, go to **Settings → ChatGPT**, select the account and click **Sign out**. This clears its local tokens and requests revocation. It keeps the account label, registration and project history. Closing a tab or stopping the server leaves the sign-in saved. If revocation cannot be confirmed, disconnect the app in ChatGPT Settings.
+To **sign out**, go to **Settings → ChatGPT**, select the account and click **Sign out**. This removes the account from the picker, clears its local tokens and requests revocation. The account label, registration and project history stay on your machine. Closing a tab or stopping the server leaves the sign-in saved. If revocation cannot be confirmed, disconnect the app in ChatGPT Settings.
 
 #### 9router
 

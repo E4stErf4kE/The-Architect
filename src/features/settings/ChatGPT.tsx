@@ -56,7 +56,7 @@ export function ChatGPT({ callback }: { callback: URLSearchParams }) {
   useEffect(() => {
     const controller = new AbortController()
     accounts(controller.signal).then(result => {
-      if (!controller.signal.aborted) setItems(result.accounts)
+      if (!controller.signal.aborted) setItems(result.accounts.filter(account => account.signedIn))
     }).catch(error => {
       if (!controller.signal.aborted) setError(explain(error))
     })
@@ -66,7 +66,8 @@ export function ChatGPT({ callback }: { callback: URLSearchParams }) {
   function disconnect(id: string) {
     run('Signing out…', async () => {
       const { revoked } = await signOut(id)
-      setItems(items?.map(a => a.id === id ? { ...a, signedIn: false, enabled: false } : a))
+      setItems(items => items?.filter(account => account.id !== id))
+      setId('')
       setNotice(revoked ? 'Signed out of ChatGPT.' :
         'Signed out locally. Revocation was not confirmed. Disconnect The Architect in ChatGPT Settings.')
       return project.chatgpt?.id === id ? { chatgpt: undefined } : {}
@@ -80,25 +81,25 @@ export function ChatGPT({ callback }: { callback: URLSearchParams }) {
     {error ? <ConnectionError message={error}/> : !items ? <p role="status">Checking accounts…</p> : <>
       {!!items.length && <>
         <label htmlFor="account">ChatGPT account</label>
-        <select id="account" value={id} onChange={event => {
+        <select id="account" value={current?.id ?? ''} onChange={event => {
           setId(event.target.value)
           setNotice('')
           update({ error: '' })
         }}>
           <option value="">Add an account or workspace</option>
           {items.map(item => <option key={item.id} value={item.id}>
-            {item.label}{item.id === project.chatgpt?.id ? ' (active)' : !item.signedIn ? ' (signed out)' : ''}
+            {item.label}{item.id === project.chatgpt?.id && ' (active)'}
           </option>)}
         </select>
       </>}
       {current?.enabled ? <PlanPicker key={current.id} account={current}/> : <>
-        {current?.signedIn && <p className="mt-4">Allow plan usage to enable AI requests.</p>}
+        {current && <p className="mt-4">Allow plan usage to enable AI requests.</p>}
         <button type="button" className="siwc" data-oai-siwc-button="" onClick={() => login(current?.id)}>
           <img src={logo} width="21" height="21" alt="" className="dark:invert"/>
-          {current?.signedIn ? 'Enable ChatGPT plan usage' : 'Continue with ChatGPT'}
+          {current ? 'Enable ChatGPT plan usage' : 'Continue with ChatGPT'}
         </button>
       </>}
-      {current?.signedIn && <div className="key-actions">
+      {current && <div className="key-actions">
         <button type="button" className="usage" onClick={() => login(current.id)}>Sign in again</button>
         <button type="button" className="delete" onClick={() => disconnect(current.id)}>Sign out</button>
       </div>}

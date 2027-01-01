@@ -49,7 +49,11 @@ async page => {
           if (requests.length === 2) return route.fulfill({ status: 401, json: { error: 'signed_out' } })
           return route.fulfill({ json: { text: answers.shift() } })
         }
-        if (path.endsWith('/sign-out') && request.postDataJSON().id === second) {
+        if (path.endsWith('/sign-out')) {
+          const account = accounts.find(item => item.id === request.postDataJSON().id)
+          if (!account?.signedIn) return route.fulfill({ status: 401, json: { error: 'signed_out' } })
+          account.signedIn = false
+          account.enabled = false
           return route.fulfill({ json: { revoked: true } })
         }
       }
@@ -90,6 +94,22 @@ async page => {
     await button(/Settings/).click()
     await button('Sign out').click()
     await tab.getByText('Signed out of ChatGPT.').waitFor()
+    const picker = tab.locator('#account')
+    const checkRemaining = async () => {
+      await button('Continue with ChatGPT').waitFor()
+      check(await picker.inputValue() === '', 'Signed-out account still selected')
+      const values = await picker.locator('option').evaluateAll(options => options.map(option => option.value))
+      check(values.length === 2 && values[0] === '' && values[1] === first, 'Unexpected account options')
+    }
+    await checkRemaining()
+    await tab.reload()
+    await tab.getByRole('button', { name: 'ChatGPT', exact: true }).click()
+    await checkRemaining()
+    await picker.selectOption(first)
+    await button('Sign out').click()
+    await tab.getByText('Signed out of ChatGPT.').waitFor()
+    check(await picker.count() === 0, 'Account picker still visible after last sign-out')
+    await button('Continue with ChatGPT').waitFor()
     check(failures.length === 0, failures.join(', '))
     return 'ChatGPT account, model, errors, blueprint, review, follow-up, plan, writer and sign-out checks passed.'
   } finally {
