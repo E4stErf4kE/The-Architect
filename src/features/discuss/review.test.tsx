@@ -49,6 +49,8 @@ it('opens with a critical same-language review and ignores an unchanged proposal
   const [system, user] = JSON.parse(fetch.mock.calls[0][1].body).messages
   expect(system.content).toMatch(/^You are a critical technical reviewer/)
   expect(system.content).toContain('explain why and offer a better option')
+  expect(system.content).toContain('Preserve all unrelated approved choices')
+  expect(system.content).toContain('in the updated blueprint itself')
   expect(system.content).toContain("Reply in the user's language. Respond with JSON only.")
   expect(system.content).toContain('Format reply as GitHub-flavored Markdown.')
   expect(system.content).toContain('at most 4 columns, one row per line and a blank line before and after')
@@ -89,6 +91,7 @@ it('sends the approved version and at most ten recent messages, even when repair
   for (const [index, [, request]] of fetch.mock.calls.entries()) {
     const [system, ...chat]: Message[] = JSON.parse(request.body).messages
     expect(system.content.endsWith(JSON.stringify(audit) + '\n\n' + LOCAL_SCOPE)).toBe(true)
+    expect(system.content).toContain('omit those tasks even if the user insists')
     expect(chat).toHaveLength(10)
     expect(chat[0].content).toBe(index ? 'question 6' : 'question 4')
     expect(chat).toContainEqual({ role: 'user', content: 'Deploy it to a VPS' })

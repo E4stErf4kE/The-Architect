@@ -1,4 +1,14 @@
-export const LOCAL_SCOPE = "Scope: the project runs on the user's own machine. Everything local is allowed and normal: dev servers, backends on localhost, database servers such as MySQL, PostgreSQL or Redis, Docker Compose for local services, migrations, seed data and production builds. Only putting the app online is out of scope: hosting providers, VPS, cloud deployment, public domains and deploy pipelines. Do not write steps for those and do not mention them unless the user asks; then say briefly that it is outside The Architect's scope. Never refuse or skip a step because it needs a server or a database. Keep the project ready to deploy later: settings in environment variables with a .env.example, no hardcoded secrets and a working production build."
+// These rules also travel with the downloaded AGENTS.md.
+export const PROJECT_RULES = `- Build and test locally. Keep future deployment possible. Preserve explicit requirements and approved decisions. Keep the design simple, maintainable and testable.
+- Support the intended platforms and runtimes. Isolate infrastructure from application logic and avoid unnecessary vendor lock-in.
+- Externalize environment-specific values. Avoid hardcoded localhost URLs, machine-specific paths and credentials. When using environment variables, provide a safe .env.example and ignore private files. Never log or commit secrets.
+- Document reproducible dependency installation, setup, local execution, tests, development-only assumptions and known production limitations. Where applicable, include database initialization and migrations, a production build or native packaging. Verify the instructions locally.
+- Local servers and databases are allowed. Add Docker, Kubernetes, CI/CD, microservices, cloud services, external databases or other infrastructure only when explicitly requested or justified by project requirements.
+- Do not set up or run deployment, provision cloud resources, configure domains or DNS, manage hosting accounts or production servers, or perform production monitoring or maintenance.
+- Report what was verified. Never claim deployment or production readiness without implementing and verifying the relevant requirements.`
+
+export const LOCAL_SCOPE = `Adapt these rules to the project type. Never assume a web server, database or build step is needed.
+${PROJECT_RULES}`
 
 // Advisory only. Look for command syntax, never general hosting or server vocabulary.
 const deployCommand = /(?<![\w-])(?:(?:vercel|netlify|fly)[ \t]+deploy|docker[ \t]+push)(?![\w-])/i

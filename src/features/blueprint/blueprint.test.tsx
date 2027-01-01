@@ -37,6 +37,15 @@ it('requests three to five blueprints by default and discards extras', () => {
   }
 })
 
+it('uses the existing comparison fields for project-specific tradeoffs without requiring a database', () => {
+  const [system, user] = blueprintMessages('Offline field guide for desktop', '', [], 2)
+  expect(system.content).toContain('angle and tech stack reasons')
+  expect(system.content).toContain('preserve offline use')
+  expect(system.content).toContain('desktop packaging or CLI installation')
+  expect(system.content).toContain('inputs or content in the data model')
+  expect(JSON.parse(user.content)).toEqual({ idea: 'Offline field guide for desktop' })
+})
+
 it.each([1, 2, 3, 4, 5] as const)('requests and validates exactly %i blueprints', count => {
   const [system] = blueprintMessages('Aplikasi POS', '', [], count)
   expect(system.content).toContain('exactly ' + count + ' blueprint')

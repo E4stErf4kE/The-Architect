@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { hasDeploymentCommand, LOCAL_SCOPE } from '../../lib/llm/scope'
+import { hasDeploymentCommand, LOCAL_SCOPE, PROJECT_RULES } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
 import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
 import { parseAnswer, plan } from './format'
@@ -38,6 +38,17 @@ it('validates ordered step structure without filtering the subject or fixing a s
   for (const invalid of [[], [{ title: 'Setup' }], [{ ...steps[0], goal: ' ' }], [{ ...steps[0], title: 'Two\nlines' }]]) {
     expect(plan.safeParse({ steps: invalid }).success).toBe(false)
   }
+})
+
+it('shares conditional portability rules with the coding agent without flagging them as deployment commands', () => {
+  expect(LOCAL_SCOPE).toContain(PROJECT_RULES)
+  expect(agentsMarkdown).toContain(PROJECT_RULES)
+  expect(PROJECT_RULES).toContain('only when explicitly requested or justified by project requirements')
+  expect(PROJECT_RULES).toContain('When using environment variables, provide a safe .env.example')
+  expect(PROJECT_RULES).toContain('Where applicable, include database initialization and migrations')
+  expect(PROJECT_RULES).toContain('Do not set up or run deployment')
+  expect(PROJECT_RULES).toContain('Never claim deployment or production readiness without implementing and verifying')
+  expect(hasDeploymentCommand(agentsMarkdown)).toBe(false)
 })
 
 it('finishes a local MySQL POS plan with one call per prompt and no scope warnings', async () => {

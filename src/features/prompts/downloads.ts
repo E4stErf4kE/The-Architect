@@ -1,15 +1,14 @@
 import { containsKey } from '../../lib/llm/router'
+import { PROJECT_RULES } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
 import type { PromptStep } from './format'
 
 export const agentsMarkdown = `# Project instructions
 
-This project runs locally, stays ready to deploy and must not set up deployment.
+The design goal is a project that runs locally, stays ready to deploy and must not set up deployment.
 
-- Run any server on localhost. Do not configure hosting or deployment.
-- Read configuration from environment variables. Keep .env.example up to date with safe placeholders.
-- Never log or commit secrets. Keep local environment files out of version control.
-- Keep the production build working and verify the changes locally.
+${PROJECT_RULES}
+- Bind development servers to localhost. If a step conflicts with the approved architecture, flag it before changing the design.
 - Complete only the requested step, check its acceptance criteria, commit and stop.
 `
 
