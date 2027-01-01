@@ -5,7 +5,7 @@ import { generateChecks, generatePrompts } from '../../features/prompts/generate
 import { review } from '../../features/discuss/review'
 import { blueprintMessages } from '../../features/blueprint/prompt'
 import { chat, chatJSON, proposalsFor } from './index'
-import { errors } from './chatgpt'
+import { errors, signOut } from './chatgpt'
 import { LOCAL_SCOPE } from './scope'
 
 const chatgpt = { id: crypto.randomUUID(), label: 'Workspace', slug: 'model-a', display_name: 'Model A' }
@@ -107,6 +107,13 @@ it('cancels the local request and clears the timer when prompt generation is can
   expect(mock.mock.calls[0][1]?.signal?.aborted).toBe(true)
   expect(useProject.getState()).toMatchObject({ error: '', busy: '', prompts: [] })
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('surfaces the fixed local sign-out warning without server diagnostics', async () => {
+  mock.mockResolvedValueOnce(Response.json({ error: 'sign_out_unsaved', detail: 'private' }, { status: 500 }))
+  await expect(signOut(chatgpt.id)).rejects.toThrow(errors.sign_out_unsaved)
+  expect(errors.sign_out_unsaved).toContain('Credentials may remain on disk')
+  expect(mock).toHaveBeenCalledOnce()
 })
 
 it('uses a 180 second deadline without exposing the underlying network error', async () => {

@@ -162,8 +162,14 @@ export class Accounts {
     this.cancelSignIn(account.client)
     const refreshToken = account.tokens?.refresh
     delete account.tokens
-    this.persist()
-    const revoked = !refreshToken || await revoke(account.client, refreshToken)
+    try {
+      this.persist()
+    } catch {
+      // The old file can survive a write failure. Still invalidate the renewable grant if possible.
+      if (refreshToken) await revoke(account.client, refreshToken)
+      throw new Problem('sign_out_unsaved', 500)
+    }
+    const revoked = !!refreshToken && await revoke(account.client, refreshToken)
     return { revoked }
   }
 }

@@ -88,7 +88,7 @@ export async function exchange(attempt: Attempt, params: URLSearchParams, signal
   const { payload } = await jwtVerify(idToken, keys, {
     issuer, audience: client, algorithms: ['RS256'], requiredClaims: ['sub', 'exp', 'nonce'],
   })
-  if (!payload.sub || payload.nonce !== attempt.nonce ||
+  if (typeof payload.sub !== 'string' || !payload.sub.trim() || payload.nonce !== attempt.nonce ||
     (payload.azp !== undefined && payload.azp !== client) ||
     (Array.isArray(payload.aud) && payload.aud.length > 1 && payload.azp !== client)) throw signedOut()
   // Discard the ID token after verification. No credential is needed in the next authorization URL.

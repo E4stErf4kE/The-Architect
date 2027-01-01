@@ -88,7 +88,7 @@ it('persists the host before registration, binds PKCE and callback, reuses only 
   if (process.platform !== 'win32') expect(statSync(join(directory, 'credentials.json')).mode & 0o777).toBe(0o600)
 })
 
-it.each([{ nonce: 'wrong' }, { exp: 1 }, { iss: 'bad' }, { aud: 'other' }])(
+it.each([{ nonce: 'wrong' }, { exp: 1 }, { iss: 'bad' }, { aud: 'other' }, { sub: 123 }, { sub: '  ' }])(
   'rejects an invalid signed identity %j', async claims => {
     const { query, callback } = start()
     await reply(query, claims)
@@ -157,6 +157,20 @@ it('does not reuse a rotated grant after a failed write', async () => {
   await expect(accounts.session(id, signal)).rejects.toThrow()
   await expect(accounts.session(id, signal)).rejects.toThrow('signed_out')
   expect(tokens).toHaveBeenCalledTimes(2)
+})
+
+it('still attempts revocation and reports the disk risk if local sign-out cannot be saved', async () => {
+  const { query, callback } = start()
+  await reply(query)
+  const { id } = await accounts.finish(callback, signal)
+  const active = await accounts.session(id, signal)
+  blockCredentialWrite()
+  revoke.mockResolvedValueOnce(new Response(''))
+  const error = await accounts.signOut(id).catch((failure: unknown) => failure)
+  expect(active.signal.aborted).toBe(true)
+  expect(accounts.list()[0].signedIn).toBe(false)
+  expect(revoke).toHaveBeenCalledOnce()
+  expect(error).toMatchObject({ message: 'sign_out_unsaved' })
 })
 
 it('keeps a shared rotation alive when its first caller leaves', async () => {

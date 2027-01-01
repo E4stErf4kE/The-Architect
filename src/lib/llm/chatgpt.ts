@@ -4,6 +4,7 @@ import { RouterError, type Message } from './router'
 export const usageUrl = 'https://chatgpt.com/settings/usage'
 export const errors = {
   signed_out: 'You’re not signed in to ChatGPT or your session expired.',
+  sign_out_unsaved: 'Sign-out could not be saved. Credentials may remain on disk. Disconnect the app in ChatGPT Settings and check local file permissions.',
   permission: 'Enable ChatGPT plan usage in Settings to continue.',
   usage_limit: 'ChatGPT usage limit reached for your plan or this app.',
   usage_unavailable: 'ChatGPT could not check your usage. Try again later.',
