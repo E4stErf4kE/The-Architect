@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { hasDeploymentCommand, LOCAL_SCOPE, PROJECT_RULES } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
 import { decide, type Review } from '../discuss/review'
-import { openProject, projectData } from '../history/projects'
+import { isSavedProject, openProject, projectData } from '../history/projects'
 import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
 import { parseAnswer, plan } from './format'
 import { generateChecks, generatePrompts, toggleCheck } from './generate'
@@ -158,12 +158,62 @@ it('opens Prompts immediately, plans once, then writes in order with scoped cont
       expect(system.content).toContain('Keep optional features out of the MVP')
       expect(system.content).toContain('final step')
       expect(system.content).toContain('AGENTS.md')
-      expect(context).toMatchObject({ plan: { steps }, stepNumber: i, step: steps[i - 1] })
+      expect(context.stepNumber).toBe(i)
+      expect(context).not.toHaveProperty('step')
       expect(context.plan.steps).toEqual(steps)
       if (i === 1) expect(context.agents).toContain(agentsMarkdown)
     }
   }
   expect(state().prompts.map(step => step.result?.prompt)).toEqual(steps.map(step => step.goal + '. Commit and stop.'))
+})
+
+it('reuses planned interfaces across restore, resume, regeneration and checks without passing earlier answers', async () => {
+  const provides = 'src/notes.ts exports saveNote(text) returning Note'
+  const longGoal = 'Create the notes module. ' + 'details '.repeat(90) + 'End of goal.'
+  const tasks = [{ ...steps[0], goal: longGoal, provides }, steps[1]]
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(completion(JSON.stringify({ steps: tasks })))
+    .mockResolvedValueOnce(completion(answer('Private writer output')))
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(completion(answer('Second writer output')))
+    .mockResolvedValueOnce(completion('New setup without checks'))
+    .mockResolvedValueOnce(completion(checks))
+  vi.stubGlobal('fetch', fetch)
+  await generatePrompts()
+  const saved = structuredClone({ ...projectData(state()), id: 'notes', step: 3 as const, updatedAt: 1 })
+  expect(isSavedProject(saved)).toBe(true)
+  expect(isSavedProject({ ...saved, prompts: [{ ...tasks[0], provides: {} }] })).toBe(false)
+  update(openProject(saved))
+  await generatePrompts()
+  toggleCheck(1, 0)
+  await generatePrompts(0)
+  await generateChecks(0)
+  expect(fetch).toHaveBeenCalledTimes(6)
+  const inputs = fetch.mock.calls.map(([, request]) => {
+    const [system, user] = JSON.parse(request.body).messages
+    expect(system.content).not.toContain(provides)
+    expect(user.content).not.toMatch(/writer output|Jalankan|router-test-key/)
+    return JSON.parse(user.content)
+  })
+  expect(inputs.slice(1, 5).map(input => input.stepNumber)).toEqual([1, 2, 2, 1])
+  expect(inputs[1].plan.steps[0]).toEqual(tasks[0])
+  expect(inputs[2].plan.steps[0].goal).not.toContain('End of goal.')
+  expect(inputs[2].plan.steps[0].provides).toBe(provides)
+  expect(inputs[3]).toEqual(inputs[2])
+  expect(inputs[4]).toEqual(inputs[1])
+  expect(inputs[5].step).toEqual(tasks[0])
+  expect(inputs[5]).not.toHaveProperty('plan')
+  expect(state().prompts[1].result?.checks[0].done).toBe(true)
+})
+
+it('drops malformed optional interface hints locally without correcting or losing the plan', async () => {
+  const tasks = steps.map((step, i) => ({ ...step, provides: [{}, 'a\nb', 'a'.repeat(181)][i] }))
+  const fetch = vi.fn().mockResolvedValueOnce(completion(JSON.stringify({ steps: tasks })))
+  for (const step of steps) fetch.mockResolvedValueOnce(completion(answer(step.goal)))
+  vi.stubGlobal('fetch', fetch)
+  await generatePrompts()
+  expect(fetch).toHaveBeenCalledTimes(4)
+  expect(state().prompts.every(step => !step.provides && step.result)).toBe(true)
 })
 
 it('carries an applied offline design through finalization, restore, regenerated checks and export', async () => {

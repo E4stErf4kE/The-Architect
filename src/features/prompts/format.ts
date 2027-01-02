@@ -3,16 +3,20 @@ import { RouterError } from '../../lib/llm'
 
 // Each new step triggers a separate writer request with the plan as context.
 export const maxSteps = 50
+const provides = z.string().trim().min(1).max(180).regex(/^[^\r\n]+$/).optional()
 export const plannedStep = z.object({
   title: z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/),
   goal: z.string().trim().min(1).max(12000),
+  provides,
 })
 export const plan = z.object({
-  steps: z.array(plannedStep).min(1).max(maxSteps),
+  // Drop invalid optional hints without spending a correction on an otherwise usable plan.
+  steps: z.array(plannedStep.extend({ provides: provides.catch(undefined) })).min(1).max(maxSteps),
 })
 
 export type Check = { text: string, done: boolean }
-export type PromptStep = z.infer<typeof plan>['steps'][number] & {
+export type PlannedStep = z.infer<typeof plannedStep>
+export type PromptStep = PlannedStep & {
   result?: { prompt: string, checks: Check[] }
   error?: string
 }

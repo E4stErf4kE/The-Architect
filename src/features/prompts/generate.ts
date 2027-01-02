@@ -2,11 +2,12 @@ import { chat, chatJSON, RouterError } from '../../lib/llm'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
 import { agentsMarkdown } from './downloads'
-import { maxSteps, parseAnswer, parseChecks, plan, type PromptStep } from './format'
+import { maxSteps, parseAnswer, parseChecks, plan, plannedStep, type PlannedStep, type PromptStep } from './format'
 
 const planner = `Plan the ordered build steps for this blueprint. The first step sets up the project and AGENTS.md. The last step writes the README and explains the architecture and its tradeoffs in plain language. Respond with JSON only.
 
-Return {"steps":[{"title":"short single line","goal":"specific testable outcome"}]} in dependency order. Use as few steps as practical, at most ${maxSteps}. Include both setup and documentation if there is only one step.
+Return {"steps":[{"title":"short single line","goal":"specific testable outcome","provides":"interface later steps reuse"}]} in dependency order. Use as few steps as practical, at most ${maxSteps}. Include both setup and documentation if there is only one step.
+Give each shared interface one defining step. In provides, name the exact paths, module boundaries, signatures, routes, data fields, commands or configuration keys other steps need. Use one line up to 180 characters. Omit provides when unnecessary. Reuse those names in dependent goals. Keep goals concise and capture required data flows. Do not introduce a second stack or speculative abstractions.
 Use the approved blueprint over any conflicting details in the original idea. Preserve its stack, data flows, platform constraints and MVP scope. Check each explicit requirement against it. Flag gaps for confirmation without adding unapproved features. Keep optional features out of the MVP. Include configuration, initialization and tests in the steps that need them. In the final goal, verify the documented setup from scratch, local use, applicable builds or packaging, development assumptions and known production limitations.
 
 ${LOCAL_SCOPE}`
@@ -16,6 +17,7 @@ const manualChecks = `Give one local action or command and its observable expect
 const writer = `You write prompts for an AI coding agent. Write the prompt for the given step in English. Make it self-contained for a fresh session. Include the task, relevant approved decisions, constraints, tests and checkable acceptance criteria. Cover only this step, then tell the agent to commit and stop. Never include secrets. Write plain text without Markdown headings, emphasis, backticks, code fences, tables, emojis, arrows or decorative lines. Use numbered lines or hyphens for lists and keep symbols needed in commands, paths and code. After the prompt, write a line containing only ===CHECKS===, then 3 to 7 manual checks in the same language as the blueprint.
 
 The approved blueprint takes precedence over the plan and original idea. Use the idea for context. Flag missing requirements or conflicts for confirmation before implementation. Keep optional features out of the MVP. Carry relevant project rules into the task. Keep deployment and operations out of the task and checks.
+Write only stepNumber (count from 1 in plan.steps). Include its relevant prerequisites and exact interfaces from provides. Define them once in the owning step and reuse them unchanged in later steps. Ask the agent to inspect AGENTS.md and existing code first, extend existing modules and verify integration with earlier work. Do not assume earlier tasks succeeded or implement future steps. Name the files or behaviors to change and a concrete success condition. Include a failure case where relevant.
 In step 1 require setup and creation of AGENTS.md from the supplied rules. In the final step require a README explaining the architecture, tradeoffs, reproducible setup, local verification and limitations. Apply both instructions for a single step.
 ${manualChecks}
 
@@ -58,7 +60,7 @@ export async function generateChecks(index: number) {
       { role: 'system', content: checksWriter },
       { role: 'user', content: JSON.stringify({
         blueprint: { description, angle, techStack, mvpFeatures, dataModel },
-        step: { title: step.title, goal: step.goal }, prompt: result.prompt,
+        step: plannedStep.parse(step), prompt: result.prompt,
       }) },
     ], { signal })
     signal.throwIfAborted()
@@ -72,6 +74,12 @@ export async function generateChecks(index: number) {
   }
 }
 
+// Always keep the current goal and shared interfaces intact. Bound repeated background prose.
+function writerPlan(steps: PlannedStep[], index: number) {
+  return { steps: steps.map((step, i) => i === index || step.goal.length <= 240
+    ? step : { ...step, goal: step.goal.slice(0, 240) + '…' }) }
+}
+
 export async function generatePrompts(only?: number) {
   const { busy, selected: blueprint, idea, prompts } = useProject.getState()
   if (busy || !blueprint || (only !== undefined && !prompts[only])) return
@@ -80,7 +88,7 @@ export async function generatePrompts(only?: number) {
   update({ step: 3, generation: { controller }, busy: 'Planning build steps…', error: '' })
   try {
     // Keep past answers and review chatter out of the model's context.
-    let steps = prompts.map(({ title, goal }) => ({ title, goal }))
+    let steps = prompts.map(step => plannedStep.parse(step))
     if (!steps.length) {
       const result = await chatJSON([
         { role: 'system', content: planner },
@@ -101,7 +109,7 @@ export async function generatePrompts(only?: number) {
         answer = await chat([
           { role: 'system', content: writer },
           { role: 'user', content: JSON.stringify({
-            idea, blueprint, plan: { steps }, stepNumber: index + 1, step,
+            idea, blueprint, plan: writerPlan(steps, index), stepNumber: index + 1,
             ...(index === 0 && { agents: 'Require these AGENTS.md rules in the project:\n' + agentsMarkdown }),
           }) },
         ], { signal })
