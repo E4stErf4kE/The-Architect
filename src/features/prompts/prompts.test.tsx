@@ -154,6 +154,10 @@ it('opens Prompts immediately, plans once, then writes in order with scoped cont
     } else {
       expect(system.content).toMatch(/^You write prompts.*English.*===CHECKS===.*same language/)
       expect(system.content).toContain('The approved blueprint takes precedence over the plan')
+      expect(system.content).toContain('plan.steps identified by stepNumber')
+      expect(system.content).toContain('exact names in provides')
+      expect(system.content).toContain('same language as the approved project description')
+      expect(system.content).toContain('A single step has both duties')
       expect(system.content).toContain('observable expected result')
       expect(context.idea).toBe('Catatan')
       expect(system.content).toContain('Keep optional features out of the MVP')
