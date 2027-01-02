@@ -45,6 +45,7 @@ playwright-cli -s=security run-code --filename=tests/dropdown.preview.js
 playwright-cli -s=security run-code --filename=tests/flowchart.preview.js
 playwright-cli -s=security run-code --filename=tests/recovery.preview.js
 playwright-cli -s=security run-code --filename=tests/clarification.preview.js
+playwright-cli -s=security run-code --filename=tests/trace.preview.js
 playwright-cli -s=security close
 ```
 
@@ -58,6 +59,7 @@ git log --all --format=%B | gitleaks stdin --redact=100
 ## Limitations
 
 - Clarification questions and answers are unencrypted project text. Unused answers can remain in the local draft and saved project after **Skip clarification**. The model receives the questions marked as skipped without those answers. Questions render as literal text. A bounded English filter catches some requests for sensitive data. Never paste real credentials or private details into an answer.
+- Requirement links, prior plans, check outcomes and user statements stay in the same unencrypted project record. Restore validates references and editions. The checksums and labels cannot authenticate stored data or prove that a test ran. Treat generated checks, including their expected results, as untrusted instructions. No generated commands run in the browser.
 
 - **XSS or a malicious browser extension can still read the API key while it is unlocked.** Lock or reload when finished. Revoke a suspected exposed key in 9router. Deleting the local copy does not revoke it.
 - Project text and downloads are unencrypted. Copies and downloads check the current key and common credential patterns including authorization headers, private keys and secret assignments. They may block example strings and miss unfamiliar, encoded or partial secrets. These additional patterns apply at export time. They do not sanitize project storage or provider requests. Keep secrets out of prompts, notes and messages. Review generated instructions before giving them to a coding agent.

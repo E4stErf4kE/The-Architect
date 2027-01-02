@@ -4,7 +4,8 @@ The Architect turns a project idea into a sequence of prompts for a coding agent
 
 - **Blueprints** — Choose an exact count from 1 to 5 or let **Auto** suggest 3–5. Compact cards show the approach, difficulty, estimated time and main tools. Expand a card to inspect features, the data model, a flowchart and any technical contracts, open questions or delegated details.
 - **Critical discussion** — Ask about tradeoffs, apply or reject a proposed change, or undo an earlier decision. The approved blueprint takes priority over the original brief. Apply a change to include it in the plan.
-- **Prompts and manual checks** — Each step has an English prompt. The app asks for 3–7 checks in the blueprint’s language. Copy a single prompt or download the full sequence as Markdown.
+- **Requirement tracking** — Follow an approved requirement to its implementation steps and checks. Review missing links and unresolved decisions.
+- **Prompts and checks** — Each step has an English prompt. The app asks for 3–7 checks in the blueprint’s language. Copy a single prompt or download the full sequence as Markdown.
 - **History and dark mode** — Resume projects in the same browser. The theme follows your system until you toggle **Dark mode**.
 
 **Build locally. Design for portability. Deploy when ready.**
@@ -63,9 +64,9 @@ Choose **9router** in Settings. Keep `http://localhost:20128/v1` as the base URL
 
 The browser generates three Markdown files locally. Match their design revisions and refresh your copies after applying or undoing a change.
 
-- **AGENTS.md** gives the coding agent working rules and a short project summary. Put it in the new project’s root.
-- **ARCHITECTURE.md** records the approved design, technical rules and any unresolved questions. Keep it beside AGENTS.md. Resolve design changes in **Discuss** and apply the updated blueprint before generating instructions.
-- **PROMPTS.md** collects ordered tasks, deliverables, review notes and checklist progress. It becomes available once every prompt has a body.
+- **AGENTS.md** gives the coding agent working rules, a short project summary and instructions for reporting progress and deviations by requirement ID. Put it in the new project’s root.
+- **ARCHITECTURE.md** records the approved design, requirement IDs, technical rules and unresolved questions. Keep it beside AGENTS.md. Resolve design changes in **Discuss** and apply the updated blueprint before generating instructions.
+- **PROMPTS.md** collects ordered tasks, deliverables, requirement assignments, review notes, checks and user-recorded outcomes. It becomes available once every prompt has a body.
 
 A **Planned interface** names something later steps should reuse, such as a file, route or configuration key. If one step defines `POST /notes`, check that later steps use that same route. The approved blueprint takes priority over the planner’s suggestions. Check that the proposed steps cover your actual requirements. A matching reference alone cannot establish that the instructions are correct.
 
@@ -80,6 +81,14 @@ Start with what you want to build. The first request can produce designs immedia
 - Your answers take priority over conflicting wording in the original idea. Check any highlighted changes and compare the design with **Your requirements**. The model can miss a conflict.
 - Answering or skipping after questions appear takes one more request for blueprints. Returning to the unchanged idea keeps your answers. Changing the idea clears them after confirmation. **Edit answers** starts a fresh comparison. If you already chose a design, the previously saved version stays in **History**.
 - Use **Discuss** to change an approved design in place. An applied proposal takes priority over the original answers. See [how clarification works](CLARIFICATION.md) for verification and limits.
+
+### Following a requirement
+
+Open **Proposed requirements** on a new blueprint. Compare the list with your brief. Text without a direct link may be context, a paraphrase or a missing requirement. Use **Discuss** to resolve omissions. Applying a change or using **Undo** archives the previous plan in the discussion. Finalize again to plan against the new design.
+
+In **Prompts**, expand **Requirements**. **Planning** counts required items assigned to at least one step. **Check mapping** counts those with at least one linked check. Both use all required items as the denominator. Optional ideas and unresolved decisions appear separately. Follow a step or check link to inspect the instructions. Use **Generate checks** or **Regenerate checks** to address gaps.
+
+Tick a check to record progress. You can also record an outcome for linked checks. **Reported implemented** records your statement. **Verified · user** requires a linked check in every assigned step and your confirmation of every linked outcome. Unticking clears that outcome. The Architect never runs the checks. See [requirement tracking and its limits](TRACEABILITY.md), including how older projects work.
 
 ### If a step stalls
 
@@ -114,7 +123,7 @@ The browser derives a key from your passphrase with PBKDF2 and uses AES-GCM to e
 - If you forget the passphrase, click **Delete key** on the unlock screen and reconnect. This clears the saved connection and leaves your projects intact. The key remains valid in 9router.
 - Drafts, project history and Markdown downloads are **unencrypted**. Keep secrets out of ideas, discussions and prompts. Clearing site data removes the browser’s saved copy.
 - Before you choose a blueprint, the browser saves the idea, experience level, target skills and count. Unchosen cards alone and unsent feedback do not survive a reload. After selection, the browser also saves the options, discussion and generated steps. Use one tab per project to avoid overwriting changes. Wait for saves to finish before closing.
-- The selected provider receives your idea and submitted answers. Review and prompt generation use the original idea and approved design, including its clarification rules. Review the provider selection before resuming a project with a different account or provider.
+- The selected provider receives your idea and submitted answers. Review and planning use the original idea and approved design. Step writers receive the applicable requirements and the approved technical rules. Review the provider selection before resuming a project with a different account or provider.
 
 See [Architecture](ARCHITECTURE.md) for the design and [Security](SECURITY.md) for limitations and verification steps.
 
