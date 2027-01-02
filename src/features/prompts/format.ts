@@ -30,9 +30,9 @@ export type PromptStep = PlannedStep & {
 // A stable label for comparing local artifacts. Diagram repairs are illustrative.
 // This checksum is not authentication. Zod fixes key order and removes unrelated fields.
 export function designRevision(selected: Blueprint) {
-  const { name, description, angle, techStack, mvpFeatures, optionalFeatures, dataModel, architecture } =
+  const { name, description, angle, techStack, mvpFeatures, optionalFeatures, dataModel, architecture, trace } =
     blueprint.parse(selected)
-  const text = JSON.stringify({ name, description, angle, techStack, mvpFeatures, optionalFeatures, dataModel, architecture })
+  const text = JSON.stringify({ name, description, angle, techStack, mvpFeatures, optionalFeatures, dataModel, architecture, trace })
   let hash = 2166136261
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619)
   return (hash >>> 0).toString(16).padStart(8, '0')

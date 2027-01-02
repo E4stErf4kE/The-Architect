@@ -1,4 +1,5 @@
 import { architecture } from './architecture'
+import { links, trace } from './requirements'
 import { z } from '../zod'
 import { useProject } from '../../store'
 import { complete as routerChat, containsKey, deadline, RouterError, type ChatConnection, type Message } from './router'
@@ -75,6 +76,7 @@ export const blueprint = z.object({
   // Mermaid handles syntax and size limits so a broken diagram can still show its source.
   flowchart: z.string().trim(),
   architecture: architecture.optional(),
+  trace: trace.optional(),
   mvpFeatures: z.array(paragraph).min(1).max(30),
   optionalFeatures: z.array(paragraph).max(30),
   difficulty: z.int().min(1).max(5),
@@ -86,6 +88,7 @@ export const blueprint = z.object({
   })).min(1).max(30),
 })
 export type Blueprint = z.infer<typeof blueprint>
+export const candidate = blueprint.omit({ trace: true }).extend({ links: links.optional() })
 export const blueprintCounts = ['Auto', 1, 2, 3, 4, 5] as const
 export type BlueprintCount = typeof blueprintCounts[number]
 

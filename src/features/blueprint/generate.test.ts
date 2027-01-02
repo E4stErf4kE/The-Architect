@@ -165,7 +165,9 @@ it('limits bad analysis to one JSON correction, with explicit direct recovery', 
   expect(state().error).toMatch(/invalid response/i)
   expect(requests).toHaveLength(2)
   await generateBlueprints('direct')
-  expect(state().options).toEqual([card])
+  expect(state().options).toEqual([{ ...card, trace: [
+    { id: 'REQ-001', version: 1, ref: 'mvp:1', category: 'functional' },
+  ] }])
   expect(requests[2][0].content).toContain('Return blueprints directly')
 })
 

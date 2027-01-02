@@ -1,8 +1,9 @@
-import { chatJSON, RouterError, type Blueprint, type BlueprintCount } from '../../lib/llm'
+import { chatJSON, RouterError, type BlueprintCount } from '../../lib/llm'
+import { traceDesign } from '../../lib/llm/requirements'
+import { z } from '../../lib/zod'
 import { downstream, run, update, useProject } from '../../store'
 import {
   answerContainsKey, clarifiedResponse, directResponse, initialResponse, readyToSubmit, submitted,
-  type Clarification, type Question,
 } from './clarification'
 import { blueprintMessages } from './prompt'
 import { checkFlowchart } from './repairFlowchart'
@@ -49,9 +50,21 @@ export function generateBlueprints(action: 'generate' | 'skip' | 'direct' = 'gen
       return now.request?.signal === signal && now.idea === idea && now.clarification === active &&
         now.options === options && now.selected === selected
     }
-    const data: { questions: Question[] } | { blueprints: Blueprint[], conflicts?: Clarification['conflicts'] } = session
-      ? await chatJSON(messages, clarifiedResponse(blueprintCount, idea, session), { signal })
-      : await chatJSON(messages, direct ? directResponse(blueprintCount) : initialResponse(blueprintCount), { signal })
+    const response = session ? clarifiedResponse(blueprintCount, idea, session) :
+      direct ? directResponse(blueprintCount) : initialResponse(blueprintCount)
+    const data = await chatJSON(messages, response.transform((reply, ctx) => {
+      if ('questions' in reply) return reply
+      const blueprints = []
+      for (const card of reply.blueprints) {
+        const design = traceDesign(card, idea)
+        if (!design) {
+          ctx.addIssue({ code: 'custom', message: 'Check requirement references and exact idea quotes. Omit IDs on new designs.' })
+          return z.NEVER
+        }
+        blueprints.push(design)
+      }
+      return { blueprints, conflicts: 'conflicts' in reply ? reply.conflicts : undefined }
+    }), { signal })
     signal.throwIfAborted()
     if (!current()) return {}
     if ('questions' in data) return { clarification: { questions: data.questions, answers: [] } }

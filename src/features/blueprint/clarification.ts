@@ -1,4 +1,4 @@
-import { blueprint, proposalList, proposalsFor, type Blueprint, type BlueprintCount } from '../../lib/llm'
+import { candidate, proposalList, type Blueprint, type BlueprintCount } from '../../lib/llm'
 import { containsKey } from '../../lib/llm/router'
 import { z } from '../../lib/zod'
 
@@ -112,7 +112,7 @@ function unreserved(card: Blueprint) {
 const reserved = 'Leave Answer/ and Assumption/ names to the app.'
 
 export function directResponse(count: BlueprintCount) {
-  return proposalsFor(count).strict().refine(data => data.blueprints.every(unreserved), reserved)
+  return z.strictObject({ blueprints: proposalList(count, candidate.refine(unreserved, reserved)) })
 }
 
 export function initialResponse(count: BlueprintCount) {
@@ -133,7 +133,7 @@ export function clarifiedResponse(count: BlueprintCount, idea: string, data: Cla
   const assumptions = z.array(assumption).length(delegated.length).refine(items =>
     delegated.every(row => items.some(item => item.id === row.id)), 'Propose one assumption per delegated ID.')
   // Materialize source answers locally. Never trust a model to copy them or approve its own choices.
-  const card = blueprint.extend({
+  const card = candidate.extend({
     assumptions: delegated.length ? assumptions : assumptions.default([]),
   }).refine(unreserved, reserved).transform(({ assumptions, ...design }, ctx): Blueprint => {
     const contracts = [...design.architecture?.contracts ?? []]
@@ -153,7 +153,7 @@ export function clarifiedResponse(count: BlueprintCount, idea: string, data: Cla
       }
     }
     return { ...design, architecture: { ...design.architecture, contracts, openQuestions } }
-  }).pipe(blueprint)
+  }).pipe(candidate)
   return z.strictObject({
     blueprints: proposalList(count, card),
     conflicts: answered ? conflicts : conflicts.default([]),

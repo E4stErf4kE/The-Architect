@@ -1,4 +1,5 @@
 import { architectureRules } from '../../lib/llm/architecture'
+import { linkRules } from '../../lib/llm/requirements'
 import type { BlueprintCount } from '../../lib/llm'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { questionLimit, requirements, type Clarification } from './clarification'
@@ -17,6 +18,7 @@ function blueprintPrompt(count: BlueprintCount, mode: 'adaptive' | 'direct' | 'c
 ${mode === 'adaptive' ? analyze : mode === 'clarified' ? clarified : 'Return blueprints directly. Keep unresolved decisions explicit.'}
 Use the angle and tech stack reasons to compare meaningful tradeoffs, including portability costs where relevant. Record required behavior and platform constraints in the blueprint. Keep static sites simple, preserve offline use, consider desktop packaging or CLI installation, and address authentication and data isolation for multi-user apps as appropriate. For projects without a database, describe inputs or content in the data model.
 ${architectureRules}
+${linkRules}
 
 Blueprint JSON shape (repeat the blueprint object for each proposal, using an integer from 1 to 5 for difficulty):
 {

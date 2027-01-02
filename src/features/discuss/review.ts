@@ -1,4 +1,6 @@
-import { chatJSON, critique, type Blueprint, type Critique, type Message } from '../../lib/llm'
+import { candidate, chatJSON, critique, type Blueprint, type Critique, type Message } from '../../lib/llm'
+import { linkRules, traceDesign } from '../../lib/llm/requirements'
+import { z } from '../../lib/zod'
 import { architectureRules } from '../../lib/llm/architecture'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { run, update, useProject } from '../../store'
@@ -28,7 +30,8 @@ ${FLOWCHART_RULES}
 ${LOCAL_SCOPE}`
 
 export async function review(base: Blueprint, history: DiscussionMessage[], idea: string, signal?: AbortSignal, session?: Clarification) {
-  const messages: Message[] = [{ role: 'system', content: withClarification(reviewerPrompt, session) }]
+  const guidance = base.trace ? linkRules + '\nFor a proposal omit trace. Supply links with the existing id for revised, reordered or resolved requirements. Omit id for additions. Explain removals and review uncovered brief text.\n' : ''
+  const messages: Message[] = [{ role: 'system', content: guidance + withClarification(reviewerPrompt, session) }]
   const last = history.at(-1)
   const feedback = last?.role === 'user' ? last.content : undefined
   for (const entry of feedback === undefined ? history : history.slice(0, -1)) {
@@ -41,7 +44,23 @@ export async function review(base: Blueprint, history: DiscussionMessage[], idea
   }
   // Keep the full approved design with the latest turn even when correction trims older messages.
   messages.push({ role: 'user', content: JSON.stringify({ ...briefContext(idea, session), blueprint: base, feedback }) })
-  const result = await chatJSON(messages, critique, { historyLimit: 10, signal })
+  const result = await chatJSON(messages, critique.extend({ proposal: candidate.nullable() }).transform((reply, ctx) => {
+    if (!reply.proposal) return { ...reply, proposal: null }
+    const { links, ...card } = reply.proposal
+    if (!base.trace) return { ...reply, proposal: card }
+    // IDs in rejected or undone proposals must never be reassigned on another branch.
+    let highest = 0
+    for (const entry of history) {
+      if (entry.role !== 'assistant') continue
+      for (const version of [entry.base, entry.proposal]) {
+        for (const item of version?.trace ?? []) highest = Math.max(highest, Number(item.id.slice(4)))
+      }
+    }
+    const proposal = traceDesign({ ...card, links }, idea, base, highest)
+    if (proposal) return { ...reply, proposal }
+    ctx.addIssue({ code: 'custom', message: 'Check requirement IDs against the approved design, targets and verbatim quotes.' })
+    return z.NEVER
+  }), { historyLimit: 10, signal })
   const response: Review = { role: 'assistant', base, ...result }
   if (JSON.stringify(response.proposal) === JSON.stringify(base)) response.proposal = null
   return { messages: [...history, response] }
