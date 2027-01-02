@@ -1,12 +1,17 @@
 import { useMemo } from 'react'
 import type { Blueprint } from '../../lib/llm'
 import { unlinkedBrief } from '../../lib/llm/requirements'
+import { useProject } from '../../store'
+import { matches } from '../feedback/report'
 import { coverage, outcomes } from './coverage'
 import { checkId, designRevision, stageIds, type PromptResult, type PromptStep } from './format'
 import './coverage.css'
 
 export function RequirementMap({ selected, prompts, idea }: { selected: Blueprint, prompts?: PromptStep[], idea: string }) {
   const planning = !!prompts
+  const { projectId, feedback } = useProject()
+  const attempts = useMemo(() => projectId && prompts && feedback
+    ? feedback.reports.filter(r => matches(r, { projectId, selected, prompts })) : [], [feedback, selected, prompts, projectId])
   const report = useMemo(() => coverage(selected, prompts ?? []), [selected, prompts])
   if (!report) return <p className="trace-note">Requirement mappings are unavailable for this older design.
     Check its requirements against the plan manually.</p>
@@ -40,6 +45,13 @@ export function RequirementMap({ selected, prompts, idea }: { selected: Blueprin
           <strong>{row.status}</strong>
         </div>
         <div>{row.text}</div>
+        {attempts.map((r, i) => {
+          const progress = r.requirements?.[row.id]
+          if (!progress || progress === 'unreported') return null
+          return <p key={i}>Agent reported {progress} · Step {r.stage} · {r.status}
+            {' · '}{r.verification ? 'Automated checks for stage ' + r.verification : 'No automated result'}
+            {' · '}{r.results || 'Missing result evidence'}{prompts?.[r.stage - 1].pending && ' · Review required'}</p>
+        })}
         {row.source && <p>Brief · “{idea.slice(...row.source)}”</p>}
         {!!row.related?.length && <small>Related rules · {row.related.join(', ')}</small>}
         {planning && row.scope === 'Required' && <div className="trace-links">
@@ -56,6 +68,7 @@ export function RequirementMap({ selected, prompts, idea }: { selected: Blueprin
 
 function ArchivedResult({ result }: { result: PromptResult }) {
   return <>
+    {result.corrective && <strong>Corrective prompt</strong>}
     <pre>{result.prompt}</pre>
     {result.checks.map((check, i) => <p key={i}>
       {result.receipt && checkId(result.receipt.stage, result, i) + ' · '}

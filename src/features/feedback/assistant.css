@@ -1,0 +1,29 @@
+.assistant { margin-top: 12px; border-radius: 12px; font-size: 14px }
+.assistant summary { cursor: pointer; font-weight: 600; color: var(--link) }
+.assistant > summary { padding: 15px 20px; line-height: 1.9 }
+.assistant > summary strong { color: var(--text); margin: 0 12px 0 4px; font-size: 16px }
+.assistant .discussion { margin: 0; min-width: 0 }
+.assistant .feedback-intro, .assistant form { padding: 0 var(--gutter) 18px }
+.assistant form { border-top: 1px solid var(--border) }
+.assistant label { margin: 14px 0 6px }
+.assistant select, .assistant input, .assistant textarea { min-width: 0; padding: 9px 12px }
+.assistant input[type=file] { margin-top: 8px; font-size: 14px; color: var(--muted) }
+.assistant input::file-selector-button { cursor: pointer; margin-right: 10px; font-weight: 600; color: var(--link) }
+.assistant .brief-gap label { display: flex; align-items: start; gap: 10px }
+.assistant input[type=checkbox] { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--accent) }
+.assistant .attempt, .file-row, .assistant h3 { margin-top: 12px }
+.assistant .attempt > :not(summary), .assistant p + p { margin-top: 6px }
+.assistant pre { padding: 12px; overflow: auto; max-height: 18rem; white-space: pre-wrap; background: var(--code) }
+.assistant small { display: block; margin-top: 6px }
+.assistant > summary small { display: inline-block }
+.assistant .analysis-text { white-space: pre-wrap; font-size: 15px; margin: 8px 0 }
+.assistant a, .assistant h3 { color: var(--link); font-weight: 600 }
+.assistant a { text-decoration: underline }
+.assistant [role=log] { max-height: 65vh; overflow: auto; background: var(--bg) }
+.assistant .proposal-actions { flex-wrap: wrap }
+.assistant .prompt-actions, .file-row { display: flex; align-items: start; justify-content: space-between; gap: 12px }
+.assistant .prompt-actions { margin-top: 12px }
+.assistant .primary { margin-left: auto }
+.assistant .primary:after { content: none }
+.assistant [role=alert] { margin-top: 8px }
+.file-row details { min-width: 0 }
