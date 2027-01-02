@@ -27,6 +27,12 @@ The browser contacts the configured 9router on `localhost` or `127.0.0.1` direct
 - **Storage.** Only `theme` goes into `localStorage`. IndexedDB settings contain the router URL, model, salt, IV and AES-GCM ciphertext. The passphrase derives the encryption key via PBKDF2. Drafts and project history exclude connection settings. The unlocked key stays in tab memory.
 - **Repository.** The ignore rules cover npm credentials, common key files, the ChatGPT credential directory and temporary files, environment files, logs, browser artifacts, project memory and build output. Keep all credentials outside the repository even when an ignore rule matches.
 
+## Implementation feedback
+
+Treat report and source text as untrusted input. Local processing checks extension, byte limits, UTF-8 decoding, control characters, likely secrets and report structure. Never attach credentials or personal data. A text extension, valid metadata and a passing secret scan cannot prove safety. The file preview and assistant text render literally. No attachment opens links, runs a command or supplies a system message. Model interpretations may still follow misleading text. Review changes and generated instructions before use.
+
+The selected provider receives new records and explicitly attached source text on submission. Chat and targeted generation can include relevant prior claims. Failed or cancelled requests may already have reached the provider. Raw attachments stay in form memory until removed, navigation, or successful submission. Filenames, accepted record fields and chat persist unencrypted. Provider replies may quote private content. Clearing feedback leaves approved data and prompt history intact. Deleting a project removes its local project record. Neither action deletes provider-side data or copies you downloaded.
+
 ## Verification
 
 The server tests use temporary directories, synthetic credentials, locally signed ID tokens, a mock key set and mocked Responses streams. They exercise cancellation, timeout, interrupted streams, usage limits, malformed requests, credential redaction, session renewal and sign-out. The ChatGPT browser check simulates account selection, catalog changes, error recovery and the workflow through prompt generation. These tests do not establish a real account’s eligibility or spend subscription usage.
@@ -46,6 +52,7 @@ playwright-cli -s=security run-code --filename=tests/flowchart.preview.js
 playwright-cli -s=security run-code --filename=tests/recovery.preview.js
 playwright-cli -s=security run-code --filename=tests/clarification.preview.js
 playwright-cli -s=security run-code --filename=tests/trace.preview.js
+playwright-cli -s=security run-code --filename=tests/feedback.preview.js
 playwright-cli -s=security close
 ```
 
@@ -62,7 +69,7 @@ git log --all --format=%B | gitleaks stdin --redact=100
 - Requirement links, prior plans, check outcomes and user statements stay in the same unencrypted project record. Restore validates references and editions. The checksums and labels cannot authenticate stored data or prove that a test ran. Treat generated checks, including their expected results, as untrusted instructions. No generated commands run in the browser.
 
 - **XSS or a malicious browser extension can still read the API key while it is unlocked.** Lock or reload when finished. Revoke a suspected exposed key in 9router. Deleting the local copy does not revoke it.
-- Project text and downloads are unencrypted. Copies and downloads check the current key and common credential patterns including authorization headers, private keys and secret assignments. They may block example strings and miss unfamiliar, encoded or partial secrets. These additional patterns apply at export time. They do not sanitize project storage or provider requests. Keep secrets out of prompts, notes and messages. Review generated instructions before giving them to a coding agent.
+- Project text and downloads are unencrypted. Copies and downloads check the current key and common credential patterns including authorization headers, private keys and secret assignments. They may block example strings and miss unfamiliar, encoded or partial secrets. Feedback also checks common patterns during attachment processing and analysis. There is no general sanitization of project storage or provider requests. Keep secrets out of prompts, notes and messages. Review generated instructions before giving them to a coding agent.
 - The reviewer keeps generated blueprint text in user data. All three Markdown files include project text. The design label is a comparison aid, never a signature. Fences protect Markdown formatting, but a coding agent can still follow misleading instructions inside them. Review the design, planned interfaces, prompts and checks before use. Local warnings recognize only some wording and command patterns.
 - The policy permits inline styles, data images and loopback connections on any port. It cannot authenticate the local service. Use a trusted 9router instance and review its own logging and forwarding settings. The browser tests did not use a live provider.
 - Dependency advisories and secret scanners can miss issues. The history scan above covers commits reachable from local refs. It cannot check other clones, remote-only refs or external logs.

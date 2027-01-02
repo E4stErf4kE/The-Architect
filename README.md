@@ -66,7 +66,7 @@ The browser generates three Markdown files locally. Match their design revisions
 
 - **AGENTS.md** gives the coding agent working rules, a short project summary and instructions for reporting progress and deviations by requirement ID. Put it in the new project’s root.
 - **ARCHITECTURE.md** records the approved design, requirement IDs, technical rules and unresolved questions. Keep it beside AGENTS.md. Resolve design changes in **Discuss** and apply the updated blueprint before generating instructions.
-- **PROMPTS.md** collects ordered tasks, deliverables, requirement assignments, review notes, checks and user-recorded outcomes. It becomes available once every prompt has a body.
+- **PROMPTS.md** collects ordered tasks, deliverables, requirement assignments, review notes, checks, user-recorded outcomes and a report template per step. It becomes available once every prompt has a body and any flagged steps are resolved.
 
 A **Planned interface** names something later steps should reuse, such as a file, route or configuration key. If one step defines `POST /notes`, check that later steps use that same route. The approved blueprint takes priority over the planner’s suggestions. Check that the proposed steps cover your actual requirements. A matching reference alone cannot establish that the instructions are correct.
 
@@ -89,6 +89,17 @@ Open **Proposed requirements** on a new blueprint. Compare the list with your br
 In **Prompts**, expand **Requirements**. **Planning** counts required items assigned to at least one step. **Check mapping** counts those with at least one linked check. Both use all required items as the denominator. Optional ideas and unresolved decisions appear separately. Follow a step or check link to inspect the instructions. Use **Generate checks** or **Regenerate checks** to address gaps.
 
 Tick a check to record progress. You can also record an outcome for linked checks. **Reported implemented** records your statement. **Verified · user** requires a linked check in every assigned step and your confirmation of every linked outcome. Unticking clears that outcome. The Architect never runs the checks. See [requirement tracking and its limits](TRACEABILITY.md), including how older projects work.
+
+### Reviewing implementation progress
+
+Use the prompts on their own or open **Prompts → Implementation assistant**. Select a step to ask a question. The Architect has no access to the target repository and cannot guarantee that a coding agent followed the instructions.
+
+1. Give the coding agent the current artifacts. Ask it to keep `ta_report.md` in the target project and append a record even when a step fails. **Copy** includes the step template.
+2. Attach that file and any relevant UTF-8 files. Review the names, contents, project and revision warnings. Remove secrets and private data first. Automated detection can miss them. Only send material you want the selected provider to receive.
+3. Confirm any new attempts and click **Send to assistant**. Inspect the claims beside the mapped requirements. The assistant can recommend repairs and flag possible violations. Verify the evidence yourself.
+4. Compare a proposal with the original rule or task. Approve, defer or reject it. Approval flags work without running a writer. For dependent steps, confirm whether a change is necessary. Generate corrections for attempted work or replace affected instructions individually. Download fresh artifacts after changes. **Discuss → Undo** restores the previous plan for narrow assistant edits.
+
+The browser retains chat, filenames, accepted report fields and analysis unencrypted. Raw attachments are temporary. **Clear feedback** removes this history while preserving approved changes, attempt markers and prompt history. See [the report format, controls and limits](IMPLEMENTATION-FEEDBACK.md).
 
 ### If a step stalls
 
@@ -122,7 +133,7 @@ The browser derives a key from your passphrase with PBKDF2 and uses AES-GCM to e
 - Use a long, unique passphrase. A malicious extension or injected script could read the unlocked key. Revoke an exposed key in 9router.
 - If you forget the passphrase, click **Delete key** on the unlock screen and reconnect. This clears the saved connection and leaves your projects intact. The key remains valid in 9router.
 - Drafts, project history and Markdown downloads are **unencrypted**. Keep secrets out of ideas, discussions and prompts. Clearing site data removes the browser’s saved copy.
-- Before you choose a blueprint, the browser saves the idea, experience level, target skills and count. Unchosen cards alone and unsent feedback do not survive a reload. After selection, the browser also saves the options, discussion and generated steps. Use one tab per project to avoid overwriting changes. Wait for saves to finish before closing.
+- Before you choose a blueprint, the browser saves the idea, experience level, target skills and count. Unchosen cards alone and unsent feedback do not survive a reload. After selection, the browser also saves the options, discussion and generated steps. Use one editing tab. If a concurrent save fails, preserve any unsaved notes before reopening the latest copy in History. Wait for saves to finish before closing.
 - The selected provider receives your idea and submitted answers. Review and planning use the original idea and approved design. Step writers receive the applicable requirements and the approved technical rules. Review the provider selection before resuming a project with a different account or provider.
 
 See [Architecture](ARCHITECTURE.md) for the design and [Security](SECURITY.md) for limitations and verification steps.
