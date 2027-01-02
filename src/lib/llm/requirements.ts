@@ -2,12 +2,14 @@ import { z } from '../zod'
 import type { Blueprint } from './index'
 
 export const requirementId = z.string().regex(/^REQ-(?:00[1-9]|0[1-9]\d|[1-9]\d{2,6})$/)
+export const questionId = z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/)
 const category = z.enum(['functional', 'non-functional', 'security', 'ux', 'technical', 'portability'])
 const ref = z.string().min(1).max(220).regex(/^[^\r\n]+$/)
 const distinct = (items: string[]) => new Set(items).size === items.length
 const related = z.array(ref).max(12).refine(distinct).optional()
 const item = z.strictObject({
   id: requirementId, version: z.int().positive(), ref, category, related,
+  skippedQuestion: questionId.optional(),
   source: z.tuple([z.int().nonnegative(), z.int().positive()]).optional(),
 })
 export const trace = z.array(item).min(1).max(112)
@@ -43,6 +45,7 @@ export function scopeOf(ref: string) {
 }
 
 export function sourceOf(r: Requirement) {
+  if (r.skippedQuestion) return 'Originally skipped · ' + r.skippedQuestion
   if (r.ref.startsWith('constraint:Answer/')) return r.version === 1 ? 'Clarification' : 'Revised clarification'
   if (r.ref.startsWith('decision:Assumption/')) return r.version === 1 ? 'Delegated' : 'Revised assumption'
   return r.source ? 'Brief' : 'Design'
@@ -112,6 +115,7 @@ export function traceDesign(input: Blueprint & { links?: z.infer<typeof links> }
     items.push({
       id: prior?.id ?? 'REQ-' + String(++next).padStart(3, '0'),
       version: prior ? prior.version + Number(changed) : 1, ref: field.ref, category, related, source,
+      skippedQuestion: prior?.skippedQuestion,
     })
   }
   return { ...card, trace: items }

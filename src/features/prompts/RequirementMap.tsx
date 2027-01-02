@@ -26,7 +26,7 @@ export function RequirementMap({ selected, prompts, idea }: { selected: Blueprin
     </summary>
     <div>
       <p>{planning
-        ? 'Counts show required items linked to stages and checks. They don’t show implementation or test results. Verified means you confirmed every mapped outcome.'
+        ? 'Counts show required items linked to stages and checks. They don’t show implementation or test results. Verified means each assigned step has a linked check and you confirmed every linked outcome.'
         : 'Review the approved scope before finalizing. Use Discuss to resolve gaps or change requirements.'}</p>
       {!!gaps.length && <div className="brief-gap">
         <strong>Brief text without a direct link</strong>
@@ -44,7 +44,8 @@ export function RequirementMap({ selected, prompts, idea }: { selected: Blueprin
         {!!row.related?.length && <small>Related rules · {row.related.join(', ')}</small>}
         {planning && row.scope === 'Required' && <div className="trace-links">
           {!row.stages.length && <span className="gap">Missing stage</span>}
-          {row.stages.map(n => <a key={n} href={'#prompt-' + n}>Step {n} · {prompts[n - 1].title}</a>)}
+          {row.stages.map(n => <a key={n} href={'#prompt-' + n}>Step {n} · {prompts[n - 1].title}
+            {!!row.checks.length && !row.checks.some(check => check.stage === n) && ' · Missing check'}</a>)}
           {!row.checks.length && <span className="gap">Missing check</span>}
           {row.checks.map(({ id, check }) => <a key={id} href={'#' + id} title={check.text}>{id}</a>)}
         </div>}

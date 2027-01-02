@@ -5,7 +5,7 @@ import { validTrace } from '../../lib/llm/requirements'
 import { z } from '../../lib/zod'
 import { blankProject, connected, update, useProject, type Project } from '../../store'
 import { currentPlan, plannedStep, savedResult } from '../prompts/format'
-import { answerContainsKey, clarification, readyToSubmit, validConflicts } from '../blueprint/clarification'
+import { answerContainsKey, clarification, readyToSubmit, requirements, validConflicts } from '../blueprint/clarification'
 
 const preferences = z.object({
   idea: z.string(), level: z.string(), targetSkills: z.string(), blueprintCount: z.literal(blueprintCounts),
@@ -35,10 +35,13 @@ export function isSavedProject(value: unknown): value is SavedProject {
   const parsed = savedProject.safeParse(value)
   if (!parsed.success) return false
   const { idea, clarification: session, prompts, selected, options, messages } = parsed.data
-  if (![selected, ...options].every(card => validTrace(card, idea))) return false
+  const skipped = new Set(session && requirements(session).filter(row => row.skipped).map(row => row.id))
+  const valid = (card: typeof selected) => validTrace(card, idea) &&
+    !card.trace?.some(r => r.skippedQuestion && !skipped.has(r.skippedQuestion))
+  if (![selected, ...options].every(valid)) return false
   for (const entry of messages) {
     if (entry.role === 'user') continue
-    if (!validTrace(entry.base, idea) || (entry.proposal && !validTrace(entry.proposal, idea)) ||
+    if (!valid(entry.base) || (entry.proposal && !valid(entry.proposal)) ||
       (entry.beforePlan && !currentPlan(entry.beforePlan, entry.base)) ||
       (entry.afterPlan && (!entry.proposal || !currentPlan(entry.afterPlan, entry.proposal)))) return false
   }

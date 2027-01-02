@@ -48,6 +48,10 @@ export function reviewPrompt(step: PromptStep, index: number, count: number, blu
   }
   if (changesStack) notes.push('Confirm the suggested stack change against the approved design.')
   if (addsFeature) notes.push('Check whether this step brings a deferred feature into the MVP.')
+  const assigned = step.result.receipt?.requirements
+  if (assigned && texts.some(text => text.match(/\bREQ-\d+\b/g)?.some(id => !assigned.includes(id)))) {
+    notes.push('Review references to requirement IDs outside this step’s assignment.')
+  }
   if (index === 0 && !/\bAGENTS\.md\b/i.test(prompt)) notes.push('Include AGENTS.md in project setup.')
   if (index === count - 1 && !/\bREADME\b/i.test(prompt)) notes.push('Include a README with local setup and verification.')
   if (step.invalidHint) notes.push('The planner returned an unusable interface hint. Confirm shared names before implementation.')

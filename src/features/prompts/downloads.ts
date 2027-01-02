@@ -190,7 +190,7 @@ export function promptsMarkdown(prompts: PromptStep[], blueprint: Blueprint) {
       '## Requirement mappings', '',
       'Planning ' + map.planned + '/' + map.total + ' · Check mapping ' + map.checked + '/' + map.total +
         ' · ' + map.unresolved + ' unresolved. Counts cover required items only.',
-      'These links describe scope. Verified means the user confirmed every linked outcome. No independent test execution is implied.', '',
+      'These links describe scope. Verified means each assigned step has a linked check and the user confirmed every linked outcome. No independent test execution is implied.', '',
       fenced(map.rows.map(r => [r.id, 'v' + r.version, r.status,
         ...(r.scope === 'Required' ? ['Steps ' + (r.stages.join(', ') || 'missing'),
           'Checks ' + (r.checks.map(c => c.id).join(', ') || 'missing')] : [])].join(' · ')).join('\n')), '',

@@ -1,10 +1,10 @@
 import { candidate, proposalList, type Blueprint, type BlueprintCount } from '../../lib/llm'
 import { containsKey } from '../../lib/llm/router'
+import { questionId as id } from '../../lib/llm/requirements'
 import { z } from '../../lib/zod'
 
 export const questionLimit = 5
 export const answerLimit = 360
-const id = z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/)
 const unique = (values: string[]) => new Set(values).size === values.length
 const normalize = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').replace(/[?？.]+$/, '').trim()
 

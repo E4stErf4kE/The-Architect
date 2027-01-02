@@ -18,7 +18,8 @@ function status(scope: string, stages: number[], checks: CheckRef[]) {
   if (scope !== 'Required') return scope
   if (!stages.length) return 'Defined'
   if (checks.some(c => c.check.outcome === 'blocked')) return 'Blocked · user'
-  if (checks.length && checks.every(c => c.check.outcome === 'confirmed')) return 'Verified · user'
+  if (stages.every(stage => checks.some(c => c.stage === stage)) &&
+    checks.every(c => c.check.outcome === 'confirmed')) return 'Verified · user'
   if (checks.some(c => c.check.outcome === 'reported')) return 'Reported implemented · user'
   return 'Planned'
 }

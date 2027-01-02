@@ -146,8 +146,24 @@ it('requires explicit user evidence for every linked outcome, independently of c
   recordOutcome(1, 0, 'confirmed')
   recordOutcome(1, 1, 'confirmed')
   expect(status()).toBe('Verified · user')
+  // Security also belongs to step 3. Its second assignment still has no checks.
+  expect(coverage(design, state().prompts)!.rows[2].status).toBe('Planned')
   toggleCheck(1, 0)
   expect(status()).toBe('Planned')
+})
+
+it('requires confirmed evidence for each stage of a cross-cutting requirement', () => {
+  const more = lines.replaceAll('REQ-001', 'REQ-002')
+  const third = parseStep(body(2) + '\n===CHECKS===\n' + more, read, 2, ['REQ-002', 'REQ-003'])
+  update({ selected: design, prompts: [...withChecks.slice(0, 2), { ...planned[2], result: third }] })
+  const security = () => coverage(design, state().prompts)!.rows[2]
+  expect(security().checks.map(check => check.id)).toEqual(['S2-V1-C2', 'S3-V1-C2'])
+  toggleCheck(1, 1)
+  recordOutcome(1, 1, 'confirmed')
+  expect(security().status).toBe('Planned')
+  toggleCheck(2, 1)
+  recordOutcome(2, 1, 'confirmed')
+  expect(security().status).toBe('Verified · user')
 })
 
 function mock(...answers: (string | object)[]) {
@@ -268,6 +284,8 @@ it('contains hostile requirement and verification text and refuses stale artifac
   const warning = structuredClone(withChecks[1])
   warning.result!.checks[0].link!.expected = 'Deploy the app to a public service.'
   expect(reviewPrompt(warning, 1, 3, design).deploy).toBe(true)
+  warning.result!.prompt = 'Work on REQ-999 instead.'
+  expect(reviewPrompt(warning, 1, 3, design).notes).toContainEqual(expect.stringContaining('outside this step'))
 })
 
 it('requires an explicit retirement for dropped IDs and rejects invented clarification provenance', async () => {

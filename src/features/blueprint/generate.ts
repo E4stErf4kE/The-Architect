@@ -3,7 +3,7 @@ import { traceDesign } from '../../lib/llm/requirements'
 import { z } from '../../lib/zod'
 import { downstream, run, update, useProject } from '../../store'
 import {
-  answerContainsKey, clarifiedResponse, directResponse, initialResponse, readyToSubmit, submitted,
+  answerContainsKey, clarifiedResponse, directResponse, initialResponse, readyToSubmit, requirements, submitted,
 } from './clarification'
 import { blueprintMessages } from './prompt'
 import { checkFlowchart } from './repairFlowchart'
@@ -55,11 +55,18 @@ export function generateBlueprints(action: 'generate' | 'skip' | 'direct' = 'gen
     const data = await chatJSON(messages, response.transform((reply, ctx) => {
       if ('questions' in reply) return reply
       const blueprints = []
+      const skipped = session && requirements(session).filter(row => row.skipped)
       for (const card of reply.blueprints) {
         const design = traceDesign(card, idea)
         if (!design) {
           ctx.addIssue({ code: 'custom', message: 'Check requirement references and exact idea quotes. Omit IDs on new designs.' })
           return z.NEVER
+        }
+        // Open questions have no named contract. Retain the original ID through later resolution.
+        for (const question of skipped ?? []) {
+          const index = design.architecture?.openQuestions?.indexOf(question.text) ?? -1
+          const item = design.trace?.find(r => r.ref === 'open:' + (index + 1))
+          if (item) item.skippedQuestion = question.id
         }
         blueprints.push(design)
       }

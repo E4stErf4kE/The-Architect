@@ -6,6 +6,7 @@ import { decide, review, type Review } from '../discuss/review'
 import { isSavedProject, openProject, projectData } from '../history/projects'
 import { agentsMarkdown, architectureMarkdown, copyText, promptsMarkdown } from '../prompts/downloads'
 import { designRevision } from '../prompts/format'
+import { coverage } from '../prompts/coverage'
 import { generateChecks, generatePrompts } from '../prompts/generate'
 import { editIdea, generateBlueprints } from './generate'
 
@@ -72,7 +73,11 @@ it.each(['9router', 'ChatGPT'])('propagates a clarified full-stack task manager 
     { verdict: 'caution', reply: 'Review device sync.', impact: 'Scope', proposal: null },
     { steps: [{ title: 'Tasks', goal: 'Save tasks', work: { deliverable: 'Task form', covers: [1], dependsOn: [], uses } }] },
     JSON.stringify({ step: 1, uses, requirements: ['REQ-001', 'REQ-002', 'REQ-003'] }) + '\nBuild a local task form for my team.',
-    'Add a task. Expect one row.\nRestart. Expect one saved task.\nRemove it. Expect no rows.')
+    [
+      { kind: 'manual', action: 'Add a task.', expected: 'One row appears.', requirements: ['REQ-001'] },
+      { kind: 'automated', action: 'Run the team sharing test.', expected: 'A teammate sees the task.', requirements: ['REQ-002'] },
+      { kind: 'visual', action: 'Open the form on a laptop.', expected: 'All fields fit.', requirements: ['REQ-003'] },
+    ].map(line => JSON.stringify(line)).join('\n'))
   await generateBlueprints()
   expect(state().options).toEqual([])
   expect(state().clarification?.questions).toEqual(questions)
@@ -86,18 +91,25 @@ it.each(['9router', 'ChatGPT'])('propagates a clarified full-stack task manager 
   expect(clarification?.conflicts).toEqual(conflicts)
   expect(state().idea).toBe(idea)
   expect(selected.architecture?.openQuestions).toEqual([sync.text])
+  expect(selected.trace?.at(-1)).toMatchObject({ id: 'REQ-004', ref: 'open:1', skippedQuestion: sync.id })
   expect(designRevision(selected)).not.toBe(designRevision(card))
   const { messages } = await review(selected, [], idea, undefined, clarification)
   update({ selected, messages, projectId: 'tasks', step: 2 })
   await generatePrompts()
   const saved = structuredClone({ ...projectData(state()), id: 'tasks', step: 3 as const, updatedAt: 1 })
   expect(isSavedProject(saved)).toBe(true)
+  const invalid = structuredClone(saved)
+  const forgedOption = structuredClone(selected)
+  forgedOption.trace!.at(-1)!.skippedQuestion = audience.id
+  invalid.options.push(forgedOption)
+  expect(isSavedProject(invalid)).toBe(false)
   update({ ...blankProject })
   update(openProject(saved))
   expect(state().clarification).toEqual(clarification)
   await generatePrompts()
   await generateChecks(0)
   expect(state().prompts[0].result?.checks).toHaveLength(3)
+  expect(coverage(selected, state().prompts)).toMatchObject({ planned: 3, checked: 3, unresolved: 1 })
   expect(requests).toHaveLength(6)
   expect(new Set(addresses)).toEqual(new Set([plan ? '/api/chatgpt/chat' : 'http://localhost:20128/v1/chat/completions']))
   const inputs = requests.map(([system, user]) => {
@@ -157,6 +169,7 @@ it('never starts a second round and keeps skipped answers out of generation, inc
   expect(requests).toHaveLength(4)
   expect(JSON.stringify(requests)).not.toContain('Unused tablet')
   expect(state().options[0].architecture?.openQuestions).toEqual(questions.map(q => q.text))
+  expect(state().options[0].trace?.slice(1).map(r => r.skippedQuestion)).toEqual(questions.map(q => q.id))
   expect(state().clarification?.answers).toHaveLength(1)
 })
 
