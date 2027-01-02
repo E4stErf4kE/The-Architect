@@ -96,7 +96,7 @@ describe.each(['9router', 'ChatGPT'])('%s simulated workflow', provider => {
     }
     const approved = { ...card, mvpFeatures: [idea, decision] }
     const steps = [
-      { title: 'Setup', goal: setup }, { title: 'Implement', goal: decision },
+      { title: 'Setup', goal: setup }, { title: 'Implement', goal: decision, provides: entity + '(' + fields.join(', ') + ')' },
       { title: 'README', goal: 'Verify a clean setup, applicable builds and known limitations.' },
     ]
     const replies = [
@@ -143,7 +143,8 @@ describe.each(['9router', 'ChatGPT'])('%s simulated workflow', provider => {
       expect(input).toMatchObject({ idea, blueprint: approved })
       expect(JSON.stringify(input)).not.toMatch(/Unused alternative|Review only/)
     }
-    expect(inputs.slice(3, 6).map(input => input.step)).toEqual(steps)
+    for (const input of inputs.slice(3, 6)) expect(input.plan.steps).toEqual(steps)
+    expect(inputs.slice(3, 6).map(input => input.plan.steps[input.stepNumber - 1])).toEqual(steps)
     expect(inputs[3].agents).toContain(agentsMarkdown)
     expect(inputs[6]).toMatchObject({ blueprint: { mvpFeatures: [idea, decision], techStack: card.techStack,
       dataModel: card.dataModel }, step: steps[1], prompt: decision })
