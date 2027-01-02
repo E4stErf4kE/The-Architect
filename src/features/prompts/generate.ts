@@ -18,7 +18,7 @@ const writer = `You write prompts for an AI coding agent. Write the prompt for t
 
 The approved blueprint takes precedence over the plan and original idea. Use the idea for context. Flag missing requirements or conflicts for confirmation before implementation. Keep optional features out of the MVP. Carry relevant project rules into the task. Keep deployment and operations out of the task and checks.
 Write only stepNumber (count from 1 in plan.steps). Include its relevant prerequisites and exact interfaces from provides. Define them once in the owning step and reuse them unchanged in later steps. Ask the agent to inspect AGENTS.md and existing code first, extend existing modules and verify integration with earlier work. Do not assume earlier tasks succeeded or implement future steps. Name the files or behaviors to change and a concrete success condition. Include a failure case where relevant.
-In step 1 require setup and creation of AGENTS.md from the supplied rules. In the final step require a README explaining the architecture, tradeoffs, reproducible setup, local verification and limitations. Apply both instructions for a single step.
+In step 1 the supplied AGENTS.md contains the approved blueprint. Require setup and creation of that file if missing, preserving the supplied project decisions and rules. In the final step require a README explaining the architecture, tradeoffs, reproducible setup, local verification and limitations. Apply both instructions for a single step.
 ${manualChecks}
 
 ${LOCAL_SCOPE}`
@@ -109,8 +109,9 @@ export async function generatePrompts(only?: number) {
         answer = await chat([
           { role: 'system', content: writer },
           { role: 'user', content: JSON.stringify({
-            idea, blueprint, plan: writerPlan(steps, index), stepNumber: index + 1,
-            ...(index === 0 && { agents: 'Require these AGENTS.md rules in the project:\n' + agentsMarkdown }),
+            idea, plan: writerPlan(steps, index), stepNumber: index + 1,
+            // The setup file already includes the approved design. Send it just once.
+            ...(index === 0 ? { agents: agentsMarkdown(blueprint) } : { blueprint }),
           }) },
         ], { signal })
         signal.throwIfAborted()
