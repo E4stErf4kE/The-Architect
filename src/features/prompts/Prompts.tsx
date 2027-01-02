@@ -75,7 +75,7 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
           {pending === 'replace' && <button className="secondary" disabled={busy || savingIssue}
             onClick={() => write(true)}>Already attempted · Correct instead</button>}
         </>}
-        {result && !pending && <Copy key={result.prompt} index={index}/>}
+        {result && !pending && !savingIssue && <Copy key={result.prompt} index={index}/>}
       </div>
     </div>
     {!result && <p>{goal}</p>}
@@ -135,7 +135,7 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
 }
 
 export function Prompts() {
-  const { prompts, selected, generation, busy, error, idea, projectId } = useProject()
+  const { prompts, selected, generation, busy, error, idea, projectId, storageError } = useProject()
   const ready = prompts.filter(step => step.result && !step.pending).length
   const pending = prompts.filter(step => step.pending).length
   const complete = !!ready && ready === prompts.length
@@ -150,7 +150,7 @@ export function Prompts() {
         <h1>Implementation prompts</h1>
         <p>{selected.name}</p>
       </div>
-      <div className="prompt-actions downloads">
+      <fieldset className="prompt-actions downloads" disabled={storageError.includes('another tab')}>
         <button type="button" disabled={!complete || !!generation} onClick={() => download('PROMPTS.md', promptsMarkdown(prompts, selected, projectId))}>
           <DownloadIcon/><span className="sr-only">Download </span>PROMPTS.md
         </button>
@@ -160,7 +160,7 @@ export function Prompts() {
         <button type="button" onClick={() => download('ARCHITECTURE.md', architectureMarkdown(selected))}>
           <DownloadIcon/><span className="sr-only">Download </span>ARCHITECTURE.md
         </button>
-      </div>
+      </fieldset>
     </div>
     <RequirementMap selected={selected} prompts={prompts} idea={idea}/>
     {!!projectId && !!prompts.length && <ImplementationAssistant/>}

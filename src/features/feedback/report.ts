@@ -18,7 +18,7 @@ export const recordSchema = z.strictObject({
   design: revision.optional(), plan: revision.optional(),
   stage: z.int().positive(), status: z.enum(stageStates),
   requirements: z.record(requirementId, z.enum(progress)).optional(),
-  summary: note, files: note.optional(), decisions: note.optional(), deviations: note.optional(),
+  summary: note.refine(value => value !== '<replace>'), files: note.optional(), decisions: note.optional(), deviations: note.optional(),
   rationale: note.optional(), incomplete: note.optional(), blockers: note.optional(), issues: note.optional(),
   commands: note.optional(), verification: z.enum(outcomes).optional(), results: note.optional(),
   unrun: note.optional(), impact: note.optional(), dependencies: note.optional(),
@@ -32,7 +32,7 @@ Set status to ${stageStates.join('/')}. Set each assigned ID to ${progress.join(
 
 export function template({ projectId, selected, prompts }: Snapshot, index: number) {
   return [fence, JSON.stringify({
-    version: 1, project: projectId, design: designRevision(selected), plan: planRevision(prompts),
+    version: 1, project: projectId || undefined, design: designRevision(selected), plan: planRevision(prompts),
     stage: index + 1, status: '<replace>', requirements: Object.fromEntries(
       stageIds(prompts[index], selected).map(id => [id, 'unreported'])),
     summary: '<replace>',
@@ -60,6 +60,9 @@ export function parseReport(text: string, key: string): ReportRecord[] {
           'Invalid or missing ' + String(field ?? 'field') + ' in block ' + (records.length + 1) + '. Check the template.')
       }
       if (sensitive(JSON.stringify(result.data), key)) throw Error('Possible credential in report. Redact before attaching.')
+      if (Object.values(result.data).some(value => typeof value === 'string' && /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(value))) {
+        throw Error('Remove unsafe control characters from report records.')
+      }
       records.push(result.data)
       lines = undefined
     } else lines?.push(line)
@@ -72,17 +75,20 @@ function identity(r: ReportRecord) {
   return JSON.stringify({ ...r, requirements: Object.entries(r.requirements ?? {}).sort() })
 }
 
-export function matches(r: ReportRecord, snapshot: Snapshot) {
-  const step = snapshot.prompts[r.stage - 1]
-  return !!step && r.version === 1 && r.project === snapshot.projectId &&
-    r.design === designRevision(snapshot.selected) && r.plan === planRevision(snapshot.prompts) &&
-    Object.keys(r.requirements ?? {}).every(id => stageIds(step, snapshot.selected).includes(id))
+export function currentRecord(snapshot: Snapshot) {
+  const design = designRevision(snapshot.selected)
+  const plan = planRevision(snapshot.prompts)
+  const ids = snapshot.prompts.map(step => new Set(stageIds(step, snapshot.selected)))
+  return (r: ReportRecord) => !!ids[r.stage - 1] && r.version === 1 && r.project === snapshot.projectId &&
+    r.design === design && r.plan === plan && Object.keys(r.requirements ?? {}).every(id => ids[r.stage - 1].has(id))
 }
 
 export function inspectReport(records: ReportRecord[], previous: ReportRecord[], snapshot: Snapshot) {
   const seen = new Set(previous.map(identity))
   const fresh: ReportRecord[] = []
   const warnings = new Set<string>()
+  const design = designRevision(snapshot.selected)
+  const plan = planRevision(snapshot.prompts)
   for (const r of records) {
     if (r.project && r.project !== snapshot.projectId) throw Error('This report belongs to a different project.')
     if (seen.has(identity(r))) continue
@@ -90,8 +96,8 @@ export function inspectReport(records: ReportRecord[], previous: ReportRecord[],
     const step = snapshot.prompts[r.stage - 1]
     const ids = step && stageIds(step, snapshot.selected)
     if (!r.version || !r.project || !r.design || !r.plan) warnings.add('Missing identity, revision or version. Historical context only.')
-    if (r.design && r.design !== designRevision(snapshot.selected)) warnings.add('Different design revision. Historical context only.')
-    if (r.plan && r.plan !== planRevision(snapshot.prompts)) warnings.add('Different plan revision. Historical context only.')
+    if (r.design && r.design !== design) warnings.add('Different design revision. Historical context only.')
+    if (r.plan && r.plan !== plan) warnings.add('Different plan revision. Historical context only.')
     if (!step) warnings.add('Unknown stage ' + r.stage + '. Historical context only.')
     else if (Object.keys(r.requirements ?? {}).some(id => !ids.includes(id))) {
       warnings.add('Unknown or unassigned requirement at step ' + r.stage + '. Historical context only.')
@@ -99,6 +105,10 @@ export function inspectReport(records: ReportRecord[], previous: ReportRecord[],
       warnings.add('Missing requirement evidence at step ' + r.stage + '.')
     }
     const last = [...previous, ...fresh].findLast(item => item.stage === r.stage && item.plan === r.plan && item.design === r.design)
+    if (step?.result?.checks.some(c => c.outcome && (
+      (c.outcome === 'blocked' && r.status === 'completed') ||
+      (c.outcome === 'confirmed' && c.link?.requirements.some(id => ['missing', 'blocked', 'partial'].includes(r.requirements?.[id] ?? '')))
+    ))) warnings.add('Check your recorded outcomes at step ' + r.stage + '. Conflicting claims will remain separate.')
     if ((last && (last.status !== r.status || JSON.stringify(last.requirements) !== JSON.stringify(r.requirements))) ||
       (r.status === 'completed' && (r.blockers || r.incomplete || ['failed', 'mixed'].includes(r.verification ?? '') ||
         Object.values(r.requirements ?? {}).some(v => ['blocked', 'missing', 'partial'].includes(v))))) {

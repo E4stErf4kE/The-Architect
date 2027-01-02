@@ -27,6 +27,7 @@ const savedProject = preferences.extend({
   messages: z.array(z.discriminatedUnion('role', [
     z.object({ role: z.literal('user'), content: z.string() }),
     critique.extend({ role: z.literal('assistant'), base: blueprint,
+      implementation: z.literal(true).optional(),
       beforePlan: savedSteps.optional(), afterPlan: savedSteps.optional(),
       decision: z.enum(['applied', 'rejected', 'undone']).optional() }),
   ])),

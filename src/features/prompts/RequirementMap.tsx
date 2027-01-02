@@ -2,16 +2,16 @@ import { useMemo } from 'react'
 import type { Blueprint } from '../../lib/llm'
 import { unlinkedBrief } from '../../lib/llm/requirements'
 import { useProject } from '../../store'
-import { matches } from '../feedback/report'
+import { currentRecord } from '../feedback/report'
 import { coverage, outcomes } from './coverage'
-import { checkId, designRevision, stageIds, type PromptResult, type PromptStep } from './format'
+import { checkId, designRevision, planRevision, stageIds, type PromptResult, type PromptStep } from './format'
 import './coverage.css'
 
 export function RequirementMap({ selected, prompts, idea }: { selected: Blueprint, prompts?: PromptStep[], idea: string }) {
   const planning = !!prompts
   const { projectId, feedback } = useProject()
   const attempts = useMemo(() => projectId && prompts && feedback
-    ? feedback.reports.filter(r => matches(r, { projectId, selected, prompts })) : [], [feedback, selected, prompts, projectId])
+    ? feedback.reports.filter(currentRecord({ projectId, selected, prompts })) : [], [feedback, selected, prompts, projectId])
   const report = useMemo(() => coverage(selected, prompts ?? []), [selected, prompts])
   if (!report) return <p className="trace-note">Requirement mappings are unavailable for this older design.
     Check its requirements against the plan manually.</p>
@@ -88,10 +88,10 @@ export function EarlierResults({ step }: { step: PromptStep }) {
 
 export function ArchivedPlan({ steps, design }: { steps: PromptStep[], design: Blueprint }) {
   return <details className="archive">
-    <summary>Previous plan · {designRevision(design)} · read only</summary>
+    <summary>Previous plan · {designRevision(design)} · Plan {planRevision(steps)} · read only</summary>
     {steps.map((step, i) => <div key={i}>
       <strong>Step {i + 1} · {step.title}</strong>
-      <p>{step.work?.deliverable ?? step.goal} · {stageIds(step, design).join(', ')}</p>
+      <p>{[step.goal, step.work?.deliverable, step.provides, ...stageIds(step, design)].filter(Boolean).join(' · ')}</p>
       {step.result && <ArchivedResult result={step.result}/>}
       <EarlierResults step={step}/>
     </div>)}

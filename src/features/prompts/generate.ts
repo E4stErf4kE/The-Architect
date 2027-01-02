@@ -98,6 +98,18 @@ function message(error: unknown) {
   return error instanceof RouterError ? error.message : 'Could not generate the prompt. Please try again.'
 }
 
+function nextEdition(index: number) {
+  const { prompts, messages } = useProject.getState()
+  let highest = prompts[index]?.result?.receipt?.edition ?? 0
+  for (const entry of messages) {
+    if (entry.role !== 'assistant') continue
+    for (const plan of [entry.beforePlan, entry.afterPlan]) {
+      highest = Math.max(highest, plan?.[index]?.result?.receipt?.edition ?? 0)
+    }
+  }
+  return highest + 1
+}
+
 export async function generateChecks(index: number) {
   const { busy, selected, prompts, idea, clarification } = useProject.getState()
   const step = prompts[index]
@@ -128,7 +140,7 @@ export async function generateChecks(index: number) {
     screenChecks(checks)
     if (!checks.length) throw new RouterError('Expected 3 to 7 valid checks. Try Generate checks again.')
     if (result.checks.length && checks.every(check => !check.link)) throw new RouterError('No structured checks returned. Previous checks kept.')
-    const receipt = result.receipt && { ...result.receipt, edition: result.receipt.edition + 1 }
+    const receipt = result.receipt && { ...result.receipt, edition: nextEdition(index) }
     changeStep(index, step => replaceResult(step, { ...result, checks, receipt }))
   } catch (error) {
     if (stillCurrent(selected, controller)) changeStep(index, step => ({ ...step, error: message(error) }))
@@ -149,7 +161,7 @@ function writerPlan(steps: PlannedStep[], index: number) {
 
 export async function generatePrompts(only?: number, corrective = false) {
   const state = useProject.getState()
-  const { busy, selected, idea, clarification, prompts, messages } = state
+  const { busy, selected, idea, clarification, prompts } = state
   if (busy || !selected || (only !== undefined && (!prompts[only] || prompts[only].pending === 'review'))) return
   const controller = new AbortController()
   const { signal } = controller
@@ -176,8 +188,6 @@ export async function generatePrompts(only?: number, corrective = false) {
       update({ prompts: result.steps.map(step => ({ ...step, revision })) })
     }
 
-    // Undo can revisit the same design. Keep new check IDs distinct from its archived editions.
-    const archived = messages.flatMap(entry => entry.role === 'assistant' ? [entry.beforePlan, entry.afterPlan] : [])
     for (const [index, step] of steps.entries()) {
       const original = prompts[index]
       if (only === undefined ? original?.result || original?.pending : index !== only) continue
@@ -205,12 +215,10 @@ export async function generatePrompts(only?: number, corrective = false) {
       }
       // A malformed answer affects just this step. Continue writing the rest of the plan.
       try {
-        const edition = 1 + archived.reduce((max, plan) => Math.max(max, plan?.[index]?.result?.receipt?.edition ?? 0),
-          prompts[index]?.result?.receipt?.edition ?? 0)
-        const result = parseStep(answer, step, index, requirements, edition)
+        const result = parseStep(answer, step, index, requirements, nextEdition(index))
         if (correct) result.corrective = true
         screenChecks(result.checks)
-        changeStep(index, current => replaceResult(current, result))
+        changeStep(index, current => replaceResult(correct ? { ...current, attempted: true } : current, result))
       } catch (error) {
         changeStep(index, current => ({ ...current, error: message(error) }))
       }

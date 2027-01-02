@@ -4,17 +4,28 @@ import { hasDeploymentCommand } from '../../lib/llm/scope'
 import { update, useProject, type Project } from '../../store'
 import type { Review } from '../discuss/review'
 import { affectedStages } from '../prompts/coverage'
-import { checkId, currentPlan, designRevision, planRevision, stageIds, type PromptStep } from '../prompts/format'
+import { checkId, currentPlan, designRevision, planRevision, plannedStep, stageIds, type PromptStep } from '../prompts/format'
 import { proposalSchema, type Proposal, type Turn } from './model'
 import { sensitive } from './report'
 
-export function impact(base: Blueprint, steps: PromptStep[], proposal: Proposal, idea: string) {
-  const parsed = proposalSchema.safeParse(proposal)
-  if (!parsed.success || !steps.length || !currentPlan(steps, base) || proposal.stages.some(n => !steps[n - 1])) return
+export function impact(base: Blueprint, steps: PromptStep[], input: Proposal, idea: string) {
+  const proposal = proposalSchema.safeParse(input).data
+  if (!proposal || !steps.length || !currentPlan(steps, base) || proposal.stages.some(n => !steps[n - 1])) return
   let selected = base
+  let plan = steps
   const direct = new Set(proposal.stages)
+  if (proposal.kind === 'plan') {
+    const { stage, goal, deliverable, provides } = proposal
+    const old = steps[stage - 1]
+    if (!old?.work || [goal, deliverable, provides ?? ''].some(hasDeploymentCommand)) return
+    const updated = { ...old, goal, provides: provides ?? old.provides, work: { ...old.work, deliverable } }
+    if (!plannedStep.safeParse(updated).success) return
+    plan = steps.map(step => step === old ? updated : step)
+    if (planRevision(plan) === planRevision(steps)) return
+    direct.add(stage)
+  }
   if (proposal.kind === 'revision') {
-    const { ref, replacement } = parsed.data.kind === 'revision' ? parsed.data : proposal
+    const { ref, replacement } = proposal
     if (hasDeploymentCommand(replacement) || !steps.every(s => s.work)) return
     const contracts = base.architecture?.contracts
     const target = contracts?.find(c => c.kind + ':' + c.name === ref)
@@ -34,13 +45,14 @@ export function impact(base: Blueprint, steps: PromptStep[], proposal: Proposal,
     })
   }
   const review = new Set<number>()
-  const prompts = steps.map((step, i): PromptStep => {
+  const revision = designRevision(selected)
+  const prompts = plan.map((step, i): PromptStep => {
     const n = i + 1
     // Propagate uncertainty through declared dependencies, never through list position.
     if (!direct.has(n) && (step.work?.dependsOn.some(d => direct.has(d) || review.has(d)) || !step.work || !direct.size)) {
       review.add(n)
     }
-    const next = selected === base ? step : { ...step, revision: designRevision(selected) }
+    const next = selected === base ? step : { ...step, revision }
     if (direct.has(n)) {
       const correct = step.attempted || step.pending === 'correct' || step.result?.checks.some(c => c.done)
       return { ...next, pending: correct ? 'correct' : 'replace' }
@@ -58,7 +70,8 @@ export function impact(base: Blueprint, steps: PromptStep[], proposal: Proposal,
 }
 
 export function reviewCount(project: Project) {
-  return project.messages.filter(e => e.role === 'assistant' && (e.decision === 'applied' || e.decision === 'undone')).length
+  return project.messages.reduce((count, e) =>
+    count + (e.role === 'user' ? 0 : e.decision === 'undone' ? 2 : Number(e.decision === 'applied')), 0)
 }
 
 export function preview(project: Project, turn: Turn) {
@@ -77,17 +90,18 @@ export function decideFeedback(turn: Turn, decision: NonNullable<Turn['decision'
   const change = preview(state, turn)
   if (!change || sensitive(JSON.stringify(turn.proposal), state.key)) return
   const approvedScope = decision === 'approved' ? {
-    design: designRevision(change.selected), stages: change.scope.map(row => row.stage),
+    design: designRevision(change.selected), plan: planRevision(change.prompts), stages: change.scope.map(row => row.stage),
   } : undefined
   const turns = feedback.turns.map(item => item === turn ? { ...turn, decision, approvedScope } : item)
   const next = { feedback: { ...feedback, turns } }
   if (decision !== 'approved') return update(next)
-  if (change.selected === selected) return update({ ...next, prompts: change.prompts })
+  if (turn.proposal?.kind === 'repair') return update({ ...next, prompts: change.prompts })
 
   // Record the applied design in the existing Discuss/Undo graph. Keep private evidence in feedback.
   const review: Review = {
     role: 'assistant', base: selected, proposal: change.selected, decision: 'applied', beforePlan: prompts,
-    reply: 'Architecture revision approved in Implementation assistant.', verdict: 'caution',
+    implementation: true, verdict: 'caution',
+    reply: (change.selected === selected ? 'Plan' : 'Architecture') + ' revision approved in Implementation assistant.',
     impact: 'Review affected implementation steps before continuing.',
   }
   update({ ...next, messages: [...messages, review], selected: change.selected, prompts: change.prompts })

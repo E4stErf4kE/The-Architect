@@ -11,6 +11,7 @@ import type { PromptStep } from '../prompts/format'
 
 type Decision = 'applied' | 'rejected' | 'undone'
 export type Review = Critique & {
+  implementation?: true
   role: 'assistant', base: Blueprint, decision?: Decision, beforePlan?: PromptStep[], afterPlan?: PromptStep[]
 }
 export type DiscussionMessage = { role: 'user', content: string } | Review
@@ -102,5 +103,13 @@ export function decide(review: Review, decision: Decision) {
     })
   }
   if (decision === 'rejected') update({ messages: messages() })
-  else update({ messages: messages(), selected: review.base, prompts: [], error: '' })
+  else {
+    // A narrow implementation edit keeps stage identities. Restore its snapshot without
+    // forgetting work attempted since approval. The later plan remains in afterPlan.
+    const prompts = review.implementation && review.beforePlan ? review.beforePlan.map((step, i) => {
+      if (!state.prompts[i]?.attempted || step.attempted) return step
+      return { ...step, attempted: true as const, pending: step.pending === 'replace' ? 'correct' as const : step.pending }
+    }) : []
+    update({ messages: messages(), selected: review.base, prompts, error: '' })
+  }
 }

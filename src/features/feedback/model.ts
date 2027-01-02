@@ -17,6 +17,9 @@ const common = {
 export const proposalSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('repair'), ...common }).refine(p => p.stages.length > 0),
   z.strictObject({ kind: z.literal('revision'), ...common, ref: text, replacement: text }),
+  z.strictObject({ kind: z.literal('plan'), ...common, stage, goal: text,
+    deliverable: z.string().trim().min(1).max(400),
+    provides: z.string().trim().min(1).max(180).regex(/^[^\r\n]+$/).optional() }),
 ])
 export type Proposal = z.infer<typeof proposalSchema>
 export const analysis = z.strictObject({
@@ -29,7 +32,7 @@ const turnSchema = analysis.extend({
   question: z.string().trim().min(1).max(4000), stage, design: label, plan: label,
   reviewCount: z.int().nonnegative(), reportCount: z.int().nonnegative(),
   files: z.array(z.string().min(1).max(120)).max(4),
-  approvedScope: z.strictObject({ design: label, stages }).optional(),
+  approvedScope: z.strictObject({ design: label, plan: label, stages }).optional(),
   decision: z.enum(['approved', 'rejected', 'deferred']).optional(),
 })
 export type Turn = z.infer<typeof turnSchema>

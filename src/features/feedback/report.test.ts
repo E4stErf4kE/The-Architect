@@ -3,7 +3,7 @@ import { traceDesign } from '../../lib/llm/requirements'
 import { agentsMarkdown, copyText, promptsMarkdown } from '../prompts/downloads'
 import { designRevision, planRevision } from '../prompts/format'
 import { attach } from './files'
-import { inspectReport, matches, parseReport, template, type Snapshot } from './report'
+import { inspectReport, currentRecord, parseReport, template, type Snapshot } from './report'
 
 const selected = traceDesign({
   name: 'Notes', description: 'Journal', angle: 'Local', techStack: [{ name: 'TS', reason: 'Types' }],
@@ -29,7 +29,7 @@ it('shares a cumulative, secret-free report contract with exact stage metadata a
   expect(copyText(prompts, 0, selected, projectId)).toContain(block)
   expect(promptsMarkdown(prompts, selected, projectId)).toContain(block)
   expect(report.requirements).toEqual({ 'REQ-001': 'implemented' })
-  expect(matches(report, snapshot)).toBe(true)
+  expect(currentRecord(snapshot)(report)).toBe(true)
   const withoutResults = prompts.map(step => ({ ...step, result: undefined }))
   expect(planRevision(prompts)).toBe(planRevision(withoutResults))
   expect(planRevision(prompts)).not.toBe(planRevision([{ ...prompts[0], goal: 'Other' }]))
@@ -48,7 +48,7 @@ it('deduplicates attempts across cumulative reports and flags contradictory clai
 it.each([{ version: undefined }, { project: undefined }, { stage: 8 }, { design: '01234567' }, { plan: undefined },
   { requirements: { 'REQ-099': 'partial' as const } }])('isolates uncertain records %#', change => {
   const r = { ...report, ...change }
-  expect(matches(r, snapshot)).toBe(false)
+  expect(currentRecord(snapshot)(r)).toBe(false)
   expect(inspectReport([r], [], snapshot).warnings.join()).toContain('Historical')
 })
 

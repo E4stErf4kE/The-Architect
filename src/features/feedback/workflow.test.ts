@@ -2,11 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { traceDesign } from '../../lib/llm/requirements'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
+import { decide, type Review } from '../discuss/review'
 import { isSavedProject, openProject, projectData } from '../history/projects'
 import { coverage } from '../prompts/coverage'
 import { architectureMarkdown, copyText, promptsMarkdown } from '../prompts/downloads'
 import { designRevision, parseStep, planRevision, stageIds, type PromptStep } from '../prompts/format'
-import { generatePrompts } from '../prompts/generate'
+import { generateChecks, generatePrompts } from '../prompts/generate'
 import { prepare, sendFeedback } from './assistant'
 import { attach } from './files'
 import { decideFeedback, impact, preview, resolveReview } from './impact'
@@ -179,4 +180,53 @@ it('requires explicit acceptance and drops failed, cancelled or superseded analy
   expect(state().busy).toBe('')
   expect(state().selected).toBe(selected)
   expect(() => prepare(state(), 0, 'only-a-test-key', [])).toThrow(/credential/)
+})
+
+it('requires plan approval, keeps stage mappings, and restores the old snapshot on Undo without reusing check IDs', async () => {
+  const { ref: _, replacement: __, ...common } = proposal
+  const edit = { ...common, kind: 'plan', stage: 2, goal: 'Persist locally', deliverable: 'Local owner store' }
+  fetch.mockResolvedValueOnce(response({ ...answer, proposal: edit }))
+  await sendFeedback(1, question, await files(), true)
+  const old = state().prompts
+  expect(planRevision(old)).toBe(planRevision(prompts))
+  decideFeedback(turn(), 'approved')
+  expect(state().selected).toBe(selected)
+  expect(planRevision(state().prompts)).not.toBe(planRevision(old))
+  expect(state().prompts[1].work).toEqual({ ...prompts[1].work, deliverable: edit.deliverable })
+  expect(state().prompts[4]).toBe(old[4])
+  fetch.mockResolvedValueOnce(response(writer(1, 'Amended stage')))
+  await generatePrompts(1)
+  const request = JSON.parse(JSON.parse(fetch.mock.calls[1][1].body).messages[1].content)
+  expect(request.remediation.reports[0].plan).toBe(planRevision(old))
+  expect(isSavedProject(save())).toBe(true)
+  update(openProject(save()))
+  decide(state().messages[0] as Review, 'undone')
+  expect(state().prompts).toEqual(old)
+  expect((state().messages[0] as Review).afterPlan?.[1].result?.prompt).toBe('Amended stage')
+  fetch.mockResolvedValueOnce(response('Check owner\nRestart\nRead notes'))
+  await generateChecks(1)
+  expect(state().prompts[1].result?.receipt?.edition).toBe(3)
+  expect(isSavedProject(save())).toBe(true)
+})
+
+it('keeps historical reports outside active attempts and bounds context without retaining file bodies', async () => {
+  const old = await attach([], [new File([report.replace(revision, '11111111')], 'ta_report.md')], '')
+  fetch.mockResolvedValueOnce(response({ ...answer, proposal: null }))
+  await sendFeedback(1, question, old, true)
+  expect(state().feedback?.reports[0].design).toBe('11111111')
+  expect(state().prompts[1].attempted).toBeUndefined()
+  const recent = Array.from({ length: 20 }, (_, i) => ({ ...turn(), question: 'Turn ' + i }))
+  update({ feedback: { turns: recent, reports: [] } })
+  const request = prepare(state(), 1, question, [])
+  expect(JSON.parse(request.messages[1].content).history.map((t: {question: string}) => t.question))
+    .toEqual(['Turn 16', 'Turn 17', 'Turn 18', 'Turn 19'])
+  expect(request.size).toBeLessThan(96000)
+})
+
+it('does not replay files for malformed output or mutate the plan on a forged decision', async () => {
+  fetch.mockResolvedValueOnce(response({ ...answer, decision: 'approved' }))
+  expect(await sendFeedback(1, question, await files(), true)).toBe(false)
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(state().feedback).toBeUndefined()
+  expect(state().prompts).toBe(prompts)
 })

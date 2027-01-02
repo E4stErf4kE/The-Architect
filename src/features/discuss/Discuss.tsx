@@ -102,7 +102,11 @@ export function Discuss() {
     <RequirementMap selected={selected} idea={idea}/>
     <CompactBlueprint blueprint={selected} id="current-blueprint">
       <button className="undo" type="button" disabled={!!busy || !applied} title="Undo the last applied change"
-        onClick={() => applied?.role === 'assistant' && decide(applied, 'undone')}>
+        onClick={() => {
+          if (applied?.role !== 'assistant') return
+          if (applied.implementation && !window.confirm('Restore the earlier design, plan and checks? The current plan will be archived. Review any implementation since approval.')) return
+          decide(applied, 'undone')
+        }}>
         <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7"
           strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="m7 3-5 5 5 5M2 8h10a5 5 0 0 1 0 10H9"/>

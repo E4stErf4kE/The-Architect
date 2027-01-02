@@ -6,7 +6,7 @@ import { prepare, sendFeedback } from './assistant'
 import { attach, type Attachment } from './files'
 import { decideFeedback, preview } from './impact'
 import { emptyFeedback, type Turn } from './model'
-import { matches, reportRules, template, type ReportRecord } from './report'
+import { currentRecord, reportRules, template, type ReportRecord } from './report'
 import './assistant.css'
 
 function RecordDetails({ record }: { record: ReportRecord }) {
@@ -24,15 +24,22 @@ function ProposalCard({ turn }: { turn: Turn }) {
   if (!proposal || !state.selected) return null
   const change = preview(state, turn)
   const revise = proposal.kind === 'revision'
+  const plan = proposal.kind === 'plan'
   const done = turn.decision === 'approved' || turn.decision === 'rejected'
   return <div className="proposal">
-    <h2>{revise ? 'Revise the architecture' : 'Restore compliance'} · {done ? turn.decision : change ? turn.decision ?? 'proposed' : 'outdated'}</h2>
+    <h2>{revise ? 'Revise the architecture' : plan ? 'Revise a planned step' : 'Restore compliance'} · {done ? turn.decision : change ? turn.decision ?? 'proposed' : 'outdated'}</h2>
     <p><b>Likely origin</b> · {proposal.origin} · {proposal.reason}</p>
     <p><b>Evidence cited</b> · {proposal.evidence}</p>
     <p><b>Benefit</b> · {proposal.benefits}</p>
     <p><b>Risk</b> · {proposal.risks}</p>
     <p><b>Follow-up</b> · {proposal.followUp}</p>
     <p><b>Verify</b> · {proposal.verification}</p>
+    {plan && <div className="changes">
+      <strong>Step {proposal.stage}</strong>
+      {change && <del>{[state.prompts[proposal.stage - 1].goal, state.prompts[proposal.stage - 1].work?.deliverable,
+        proposal.provides && state.prompts[proposal.stage - 1].provides].filter(Boolean).join(' · ')}</del>}
+      <ins>{[proposal.goal, proposal.deliverable, proposal.provides].filter(Boolean).join(' · ')}</ins>
+    </div>}
     {change ? <>
       {revise && <Changes before={state.selected} after={change.selected}/>}
       <h3>Proposed scope</h3>
@@ -42,13 +49,13 @@ function ProposalCard({ turn }: { turn: Turn }) {
         <small>{[...requirements, ...checks ?? []].join(' · ')}</small>
       </div>)}
       <p>Other steps stay as they are. Dependencies can be incomplete. Review any additional impact.
-        Approval {revise ? 'updates the approved design and flags these steps' : 'flags these steps under the current design'}.
+        Approval {revise ? 'updates the approved design and flags these steps' : plan ? 'updates this plan and flags these steps' : 'flags these steps under the current design'}.
         Generate each prompt separately after review.</p>
       <div className="proposal-actions">
         <button className="secondary" onClick={() => decideFeedback(turn, 'rejected')}>Reject</button>
         {!turn.decision && <button className="secondary" onClick={() => decideFeedback(turn, 'deferred')}>Defer</button>}
         <button className="primary" onClick={() => decideFeedback(turn, 'approved')}>
-          {revise ? 'Approve revision' : 'Approve repair scope'}
+          {revise ? 'Approve revision' : plan ? 'Approve plan edit' : 'Approve repair scope'}
         </button>
       </div>
     </> : <>
@@ -97,6 +104,7 @@ function Chat() {
   }, [state, index, question, files])
   if (!selected || !projectId || !prompts[index]) return null
   const snapshot = { projectId, selected, prompts }
+  const matches = currentRecord(snapshot)
   const blocked = 'error' in input || !!(input.fresh.length ? !accepted : input.duplicates)
   function replace(next: Attachment[]) {
     setFiles(next)
@@ -128,7 +136,7 @@ function Chat() {
       {!!feedback.reports.length && <details className="attempt">
         <summary>Accepted attempts · {feedback.reports.length}</summary>
         {feedback.reports.map((record, i) => <div key={i}>
-          <small>{matches(record, snapshot) ? 'Current references' : 'Historical or uncertain references'}</small>
+          <small>{matches(record) ? 'Current references' : 'Historical or uncertain references'}</small>
           <RecordDetails record={record}/>
         </div>)}
       </details>}
