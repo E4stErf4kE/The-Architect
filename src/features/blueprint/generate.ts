@@ -1,6 +1,9 @@
-import { chatJSON, proposalsFor, type Blueprint, type BlueprintCount } from '../../lib/llm'
+import { chatJSON, RouterError, type Blueprint, type BlueprintCount } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
-import { clarifiedResponse, initialResponse, readyToSubmit, submitted, type Clarification, type Question } from './clarification'
+import {
+  answerContainsKey, clarifiedResponse, directResponse, initialResponse, readyToSubmit, submitted,
+  type Clarification, type Question,
+} from './clarification'
 import { blueprintMessages } from './prompt'
 import { checkFlowchart } from './repairFlowchart'
 
@@ -38,6 +41,9 @@ export function generateBlueprints(action: 'generate' | 'skip' | 'direct' = 'gen
   const active = session && !options.length ? session : clarification
   if (active !== clarification) update({ clarification: active })
   return run(session || direct ? 'Designing blueprints…' : 'Reviewing your idea and designing blueprints…', async signal => {
+    if (!session?.skipped && session?.answers.some(answer => answerContainsKey(answer, state.key))) {
+      throw new RouterError('Keep the 9router API key out of your answers.')
+    }
     const current = () => {
       const now = useProject.getState()
       return now.request?.signal === signal && now.idea === idea && now.clarification === active &&
@@ -45,7 +51,7 @@ export function generateBlueprints(action: 'generate' | 'skip' | 'direct' = 'gen
     }
     const data: { questions: Question[] } | { blueprints: Blueprint[], conflicts?: Clarification['conflicts'] } = session
       ? await chatJSON(messages, clarifiedResponse(blueprintCount, idea, session), { signal })
-      : await chatJSON(messages, direct ? proposalsFor(blueprintCount).strict() : initialResponse(blueprintCount), { signal })
+      : await chatJSON(messages, direct ? directResponse(blueprintCount) : initialResponse(blueprintCount), { signal })
     signal.throwIfAborted()
     if (!current()) return {}
     if ('questions' in data) return { clarification: { questions: data.questions, answers: [] } }

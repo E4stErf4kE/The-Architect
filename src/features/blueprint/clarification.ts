@@ -1,4 +1,5 @@
 import { blueprint, proposalList, proposalsFor, type Blueprint, type BlueprintCount } from '../../lib/llm'
+import { containsKey } from '../../lib/llm/router'
 import { z } from '../../lib/zod'
 
 export const questionLimit = 5
@@ -8,10 +9,13 @@ const unique = (values: string[]) => new Set(values).size === values.length
 const normalize = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').replace(/[?？.]+$/, '').trim()
 
 // Ask about access policies, never for actual credentials or personal details.
-const sensitive = /\b(?:paste|enter|provide|share|type|supply|send|give|what(?:'s| is)|include)\b.{0,60}\b(?:passphrase|password|api[ -]?key|secret|private key|access token|credentials?|phone number|home address)\b/is
+const sensitive = /\b(?:paste|enter|provide|share|type|supply|send|give|what(?:'s| is)|include|your)\b.{0,60}\b(?:passphrase|password|api[ -]?key|secret|private key|access token|credentials?|phone number|home address)\b/is
 const label = (max: number) => z.string().trim().min(1).max(max)
   .refine(text => !sensitive.test(text), 'Avoid requests for secrets or personal information.')
-const options = z.array(label(72)).min(2).max(5).refine(items => unique(items.map(normalize)), 'Use distinct choices.')
+const options = z.array(label(72)).min(2).max(5).refine(items => {
+  const labels = items.map(normalize)
+  return unique(labels) && labels.every(label => !['other', 'let the architect decide', 'skip question', 'skip'].includes(label))
+}, 'Use distinct choices. The form adds Other, delegation and skip.')
 const fields = {
   id, text: label(180), why: label(200).optional(), essential: z.boolean(), delegable: z.boolean(),
 }
@@ -33,6 +37,12 @@ const answer = z.discriminatedUnion('kind', [
   z.strictObject({ id, kind: z.literal('skip') }),
 ])
 export type Answer = z.infer<typeof answer>
+
+export function answerContainsKey(answer: Answer, key: string) {
+  if (!('value' in answer)) return false
+  const values = Array.isArray(answer.value) ? answer.value : [answer.value]
+  return values.some(value => typeof value === 'string' && containsKey(value, key))
+}
 
 function matches(q: Question | undefined, a: Answer) {
   if (!q) return false
@@ -90,10 +100,23 @@ export function briefContext(idea: string, data?: Clarification) {
   return { idea, superseded: data?.conflicts?.length ? data.conflicts.map(c => c.original) : undefined }
 }
 
-export const clarificationRules = 'Ignore superseded idea excerpts. Answer/ rules record clarified constraints. Assumption/ rules record delegated choices. Follow the current approved version and flag gaps or conflicts for review.'
+export function withClarification(prompt: string, data?: Clarification) {
+  if (!data) return prompt
+  return 'Ignore superseded idea excerpts. Answer/ rules record clarified constraints. Assumption/ rules record delegated choices. Follow the current approved version and flag gaps or conflicts for review.\n' + prompt
+}
+
+function unreserved(card: Blueprint) {
+  return !card.architecture?.contracts?.some(c => /^(?:Answer|Assumption)\//i.test(c.name))
+}
+
+const reserved = 'Leave Answer/ and Assumption/ names to the app.'
+
+export function directResponse(count: BlueprintCount) {
+  return proposalsFor(count).strict().refine(data => data.blueprints.every(unreserved), reserved)
+}
 
 export function initialResponse(count: BlueprintCount) {
-  return z.union([z.strictObject({ questions }), proposalsFor(count).strict()])
+  return z.union([z.strictObject({ questions }), directResponse(count)])
 }
 
 export function answerText(value: string | string[] | boolean) {
@@ -112,7 +135,7 @@ export function clarifiedResponse(count: BlueprintCount, idea: string, data: Cla
   // Materialize source answers locally. Never trust a model to copy them or approve its own choices.
   const card = blueprint.extend({
     assumptions: delegated.length ? assumptions : assumptions.default([]),
-  }).transform(({ assumptions, ...design }, ctx): Blueprint => {
+  }).refine(unreserved, reserved).transform(({ assumptions, ...design }, ctx): Blueprint => {
     const contracts = [...design.architecture?.contracts ?? []]
     const openQuestions = [...design.architecture?.openQuestions ?? []]
     for (const row of rows) {

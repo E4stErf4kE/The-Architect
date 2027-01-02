@@ -201,8 +201,20 @@ it('ignores a late analysis result after cancellation or replacement', async () 
   }
 })
 
+it('blocks an escaped router key in restored answers before any inference', async () => {
+  const key = 'test"credential'
+  const { requests } = provider({ questions: [device] })
+  await generateBlueprints()
+  update({ key, clarification: { ...state().clarification!, answers: [
+    { id: 'device', kind: 'custom', value: JSON.stringify(key) },
+  ] } })
+  await generateBlueprints()
+  expect(state().error).toContain('API key')
+  expect(requests).toHaveLength(1)
+})
+
 it('keeps applied changes authoritative, undoes them, and detaches explicitly before editing', async () => {
-  provider({ questions: [device] }, proposalsWithoutConflict())
+  provider({ questions: [device] }, { ...proposals, conflicts: [] })
   await generateBlueprints()
   update({ clarification: { ...state().clarification!, answers: [{ id: 'device', kind: 'delegate' }] } })
   await generateBlueprints()
@@ -227,7 +239,3 @@ it('keeps applied changes authoritative, undoes them, and detaches explicitly be
   expect(state().clarification).toBeUndefined()
   expect(confirm).toHaveBeenCalledTimes(3)
 })
-
-function proposalsWithoutConflict() {
-  return { blueprints: proposals.blueprints, conflicts: [] }
-}

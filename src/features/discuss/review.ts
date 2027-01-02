@@ -3,7 +3,7 @@ import { architectureRules } from '../../lib/llm/architecture'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { run, update, useProject } from '../../store'
 import { FLOWCHART_RULES } from '../blueprint/prompt'
-import { briefContext, clarificationRules, type Clarification } from '../blueprint/clarification'
+import { briefContext, withClarification, type Clarification } from '../blueprint/clarification'
 import { checkFlowchart } from '../blueprint/repairFlowchart'
 
 type Decision = 'applied' | 'rejected' | 'undone'
@@ -23,13 +23,12 @@ Use exactly one verdict: "agree", "caution" or "alternative". Keep impact under 
 For a change, replace null with a complete object matching the supplied blueprint, including every field.
 Review exact names, boundaries, verification and missing decisions across steps. Preserve existing contracts unless explicitly proposing a change. Move resolved questions into the appropriate blueprint fields.
 ${architectureRules}
-${clarificationRules}
 ${FLOWCHART_RULES}
 
 ${LOCAL_SCOPE}`
 
 export async function review(base: Blueprint, history: DiscussionMessage[], idea: string, signal?: AbortSignal, session?: Clarification) {
-  const messages: Message[] = [{ role: 'system', content: reviewerPrompt }]
+  const messages: Message[] = [{ role: 'system', content: withClarification(reviewerPrompt, session) }]
   const last = history.at(-1)
   const feedback = last?.role === 'user' ? last.content : undefined
   for (const entry of feedback === undefined ? history : history.slice(0, -1)) {

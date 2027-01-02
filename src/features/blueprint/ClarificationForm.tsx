@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { containsKey } from '../../lib/llm/router'
 import { update, useProject } from '../../store'
-import { answerLimit, answerText, readyToSubmit, requirements, type Answer, type Clarification, type Question } from './clarification'
+import { answerContainsKey, answerLimit, answerText, readyToSubmit, requirements, type Answer, type Clarification, type Question } from './clarification'
 import { generateBlueprints } from './generate'
 
 function QuestionField({ question, number, answer, change }: {
@@ -60,7 +59,7 @@ export function ClarificationForm({ data, edit }: { data: Clarification, edit: (
     event.preventDefault()
     if (ready) generateBlueprints()
   }}>
-    <p className="eyebrow">Step 02 / 04 · Project idea</p>
+    <p className="eyebrow">Step 02 / 04</p>
     <div className="field-heading">
       <h1 tabIndex={-1} ref={heading}>Clarify your idea</h1>
       <button type="button" onClick={edit}>Edit idea</button>
@@ -70,15 +69,16 @@ export function ClarificationForm({ data, edit }: { data: Clarification, edit: (
       Keep secrets and personal details out of answers.</p>
     {data.questions.map((question, index) => <QuestionField question={question} number={index + 1} key={question.id}
       answer={data.answers.find(a => a.id === question.id)} change={next => {
-        if (next && containsKey(JSON.stringify(next), key)) {
+        if (next && answerContainsKey(next, key)) {
           return update({ error: 'Keep the 9router API key out of your answers.' })
         }
         const answers = data.answers.filter(a => a.id !== question.id)
         if (next) answers.push(next)
         update({ clarification: { questions: data.questions, answers }, error: '' })
       }}/>)}
+    {data.skipped && !busy && <p role="status">You skipped clarification. Your draft answers are still here if you want to use them.</p>}
     <p><small>{!ready && 'Answer, delegate or skip each essential question. Finish any custom answers. '}
-      Unanswered optional questions stay open. Skip clarification uses only your idea.</small></p>
+      Unanswered questions stay open. Skip clarification ignores all answers.</small></p>
     <div className="clarification-actions">
       <button type="submit" className="primary" disabled={!ready}>
         {busy || (error && !data.skipped ? 'Retry with answers' : 'Continue with answers')}

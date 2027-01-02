@@ -218,3 +218,10 @@ it('screens clarification text before a draft or project write and drops stale a
   update(openProject(saved))
   expect(useProject.getState().clarification).toBeUndefined()
 })
+
+it('screens escaped key text before nesting a raw answer in saved JSON', () => {
+  const key = 'local"sample'
+  update({ key, clarification: { ...clarification, answers: [{ id: 'users', kind: 'custom', value: JSON.stringify(key) }] } })
+  expect(drafts.put).not.toHaveBeenCalled()
+  expect(useProject.getState().storageError).toContain('Remove')
+})

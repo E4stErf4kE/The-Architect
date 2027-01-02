@@ -1,7 +1,7 @@
 import { blueprint as blueprintSchema, chat, chatJSON, RouterError, type Blueprint } from '../../lib/llm'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
-import { briefContext, clarificationRules } from '../blueprint/clarification'
+import { briefContext, withClarification } from '../blueprint/clarification'
 import { setupContext } from './downloads'
 import {
   currentPlan, designRevision, maxSteps, parseChecks, parseStep, planFor, plannedStep, type PlannedStep, type PromptStep,
@@ -14,7 +14,6 @@ Number steps and MVP features from 1 in array order. dependsOn lists earlier pre
 Assign each shared interface one owner. Only when needed, put exact names, paths or signatures in provides (one line, max 180 characters). Reuse them in dependent steps. Never decide open questions or replace approved names. Flag unresolved design choices for Discuss. Delegate minor details and require later steps to inspect and reuse them.
 Use the approved blueprint over any conflicting details in the idea. Preserve its stack, flows, platforms and MVP. Check explicit requirements and flag gaps. Keep optional features out. Include relevant setup and tests. In the final goal, verify the documented setup from scratch, local use, applicable builds or packaging, assumptions and known production limitations.
 
-${clarificationRules}
 ${LOCAL_SCOPE}`
 
 const manualChecks = `Give one distinct local action and observable expected result per line. Test behavior and relevant failures. Separate human observations from automated tests. Where relevant vary configuration, check for hardcoded paths or secrets without revealing them, migrate an empty test database or verify README steps from scratch.`
@@ -27,13 +26,11 @@ State the deliverable, actions, referenced rules and prerequisite deliverables. 
 Step 1 includes the approved design in AGENTS.md and any accompanying blueprint fields. Require setup and creation of that file if missing, retaining its decisions and rules. The final step requires a README covering architecture, tradeoffs, reproducible setup, local verification and limitations. A single step has both duties.
 ${manualChecks}
 
-${clarificationRules}
 ${LOCAL_SCOPE}`
 
 const checksWriter = `Return only 3 to 7 manual checks for the supplied implementation prompt. Use the language of the blueprint description. The approved blueprint takes precedence over the supplied step and prompt. Do not rewrite the prompt or include a heading.
 ${manualChecks}
 
-${clarificationRules}
 ${LOCAL_SCOPE}`
 
 function stillCurrent(selected: Blueprint, controller: AbortController) {
@@ -74,7 +71,7 @@ export async function generateChecks(index: number) {
       return { number, title, deliverable: work?.deliverable, provides }
     })
     const answer = await chat([
-      { role: 'system', content: checksWriter },
+      { role: 'system', content: withClarification(checksWriter, clarification) },
       { role: 'user', content: JSON.stringify({
         ...briefContext(idea, clarification), blueprint: blueprintSchema.parse(selected), dependencies,
         step: plannedStep.parse(step), prompt: result.prompt,
@@ -116,7 +113,7 @@ export async function generatePrompts(only?: number) {
     let steps = prompts.map(step => plannedStep.parse(step))
     if (!steps.length) {
       const result = await chatJSON([
-        { role: 'system', content: planner },
+        { role: 'system', content: withClarification(planner, clarification) },
         { role: 'user', content: JSON.stringify({
           ...context, blueprint,
         }) },
@@ -136,7 +133,7 @@ export async function generatePrompts(only?: number) {
       let answer: string
       try {
         answer = await chat([
-          { role: 'system', content: writer },
+          { role: 'system', content: withClarification(writer, clarification) },
           { role: 'user', content: JSON.stringify({
             ...context, plan: writerPlan(steps, index), stepNumber: index + 1,
             ...(index === 0 ? setupContext(blueprint) : { blueprint }),

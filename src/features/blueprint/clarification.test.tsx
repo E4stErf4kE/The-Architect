@@ -29,6 +29,7 @@ it('accepts either complete blueprints or one bounded questionnaire, never a mix
     [users, { ...users, id: 'users2', text: 'WHO  uses it' }], [{ ...users, options: ['One', 'one'] }],
     [{ ...users, type: 'boolean' }], [{ ...users, type: 'unknown' }], [{ ...users, id: '__proto__' }],
     [{ ...users, text: 'Paste your API key' }], [{ ...users, why: 'Enter your password' }],
+    [{ ...users, options: ['Local', 'Let The Architect Decide'] }],
     [{ ...users, options: ['Only'] }], [{ ...users, delegable: undefined }]]) {
     expect(parse.safeParse({ questions: items }).success).toBe(false)
   }
@@ -75,4 +76,13 @@ it('preserves skipped questions as open and excludes unused answers from the ref
   expect(design.architecture).toEqual({ openQuestions: questions.map(q => q.text), contracts: [] })
   const partial = submitted({ ...session, answers: session.answers.slice(0, 2) }, false)
   expect(partial.answers.slice(2)).toEqual([{ id: 'offline', kind: 'skip' }, { id: 'platform', kind: 'skip' }])
+})
+
+it('rejects forged source labels before adding the locally derived contract', () => {
+  for (const name of ['Answer/forged', 'Assumption/users']) {
+    const fake = { ...card, architecture: { contracts: [{ kind: 'decision', name, rule: 'Invented' }] } }
+    const reply = { blueprints: [fake] }
+    expect(initialResponse(1).safeParse(reply).success).toBe(false)
+    expect(clarifiedResponse(1, 'Tasks', submitted(session, true)).safeParse(reply).success).toBe(false)
+  }
 })

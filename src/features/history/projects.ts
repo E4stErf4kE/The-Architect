@@ -4,7 +4,7 @@ import { containsKey } from '../../lib/llm/router'
 import { z } from '../../lib/zod'
 import { blankProject, connected, update, useProject, type Project } from '../../store'
 import { currentPlan, plannedStep } from '../prompts/format'
-import { clarification, readyToSubmit, validConflicts } from '../blueprint/clarification'
+import { answerContainsKey, clarification, readyToSubmit, validConflicts } from '../blueprint/clarification'
 
 const preferences = z.object({
   idea: z.string(), level: z.string(), targetSkills: z.string(), blueprintCount: z.literal(blueprintCounts),
@@ -97,7 +97,7 @@ export function watchProjects() {
         state.prompts === previous.prompts && state.selected === previous.selected &&
         (step === previous.step || step < 2)) return
       const data = projectData(state)
-      if (containsKey(JSON.stringify(data), key)) {
+      if (containsKey(JSON.stringify(data), key) || session?.answers.some(answer => answerContainsKey(answer, key))) {
         revision++
         update({ storageError: 'Remove the 9router key from project text before saving.' })
         return
@@ -108,7 +108,7 @@ export function watchProjects() {
         previous.targetSkills === targetSkills && previous.blueprintCount === blueprintCount &&
         previous.clarification === session) return
       if (containsKey(idea, key) || containsKey(targetSkills, key) ||
-        (session && containsKey(JSON.stringify(session), key))) {
+        (session && (containsKey(JSON.stringify(session), key) || session.answers.some(answer => answerContainsKey(answer, key))))) {
         revision++
         update({ storageError: 'Remove the 9router key from the draft before saving.' })
         return

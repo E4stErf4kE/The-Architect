@@ -14,13 +14,25 @@ const ClarificationForm = lazy(() => import('./ClarificationForm').then(module =
 const RequirementsSummary = lazy(() => import('./ClarificationForm').then(module => ({ default: module.RequirementsSummary })))
 
 export function Idea() {
-  const { idea, level, targetSkills, blueprintCount, model, chatgpt, key, options, busy, error, clarification, selected } = useProject()
+  const { idea, level, targetSkills, blueprintCount, model, chatgpt, key, options, busy, error,
+    clarification, selected, request } = useProject()
   const results = useRef<HTMLHeadingElement>(null)
+  const [cancelled, setCancelled] = useState(false)
   const [editing, setEditing] = useState(false)
   const [generation, setGeneration] = useState(0)
   const asking = clarification && !options.length && !editing
   const returning = clarification && !options.length && editing
   const skills = targetSkills.split(',').map(skill => skill.trim()).filter(Boolean)
+
+  useEffect(() => setCancelled(false), [idea, clarification, selected])
+
+  useEffect(() => {
+    if (!request) return
+    setCancelled(false)
+    const onCancel = () => setCancelled(true)
+    request.signal.addEventListener('abort', onCancel)
+    return () => request.signal.removeEventListener('abort', onCancel)
+  }, [request])
 
   useEffect(() => {
     if (options.length) {
@@ -118,6 +130,7 @@ export function Idea() {
         <PlanDrawing/>
       </div>}
       {error && <ConnectionError message={error}/>}
+      {cancelled && !busy && !error && <p role="status" className="px-6 pb-5">Generation cancelled. You can try again.</p>}
     </div>
     {options.length > 0 && <>
       <h2 ref={results} tabIndex={-1}>Choose a blueprint</h2>

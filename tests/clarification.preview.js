@@ -107,6 +107,7 @@ async page => {
     await button(/^Continue with answers/).click()
     await button('Cancel').click()
     release()
+    await tab.getByText(/Generation cancelled/).waitFor()
     await button(/^Continue with answers/).click()
     await tab.getByRole('alert').getByText(/401/).waitFor()
     await button(/^Retry with answers/).click()
