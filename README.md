@@ -57,7 +57,7 @@ Choose **9router** in Settings. Keep `http://localhost:20128/v1` as the base URL
 ### 3. Try a project with either provider
 
 1. **Settings** — You can return here to change the provider or model. Click **Save & continue** to use your selection for subsequent requests.
-2. **Idea** — Enter `Aplikasi POS`, set **Blueprints** to **2** and click **Generate blueprints**. Compare the two cards. Click **Show more** for details, then **Choose** on the design you want.
+2. **Idea** — Enter `Aplikasi POS`, set **Blueprints** to **2** and click **Generate blueprints**. If questions appear, answer them or skip clarification. Compare the two cards. Click **Show more** for details, then **Choose** on the design you want.
 3. **Discuss** — Read the initial review. Try asking “What happens if two cashiers sell the last item at the same time?” Click **Send**. If the reviewer proposes changes, choose **Apply** or **Reject**. Click **Finalize** when you’re satisfied.
 4. **Prompts** — Wait for **All prompts ready**. Review the steps against your approved blueprint. There should be no deployment step. Download the files below. Use **Copy** to give the agent one step with its goal, prerequisites, design references and review notes. Run the manual checks yourself before continuing.
 
@@ -70,6 +70,16 @@ The browser generates three Markdown files locally. Match their design revisions
 A **Planned interface** names something later steps should reuse, such as a file, route or configuration key. If one step defines `POST /notes`, check that later steps use that same route. The approved blueprint takes priority over the planner’s suggestions. Check that the proposed steps cover your actual requirements. A matching reference alone cannot establish that the instructions are correct.
 
 For example, if you chose offline checkout, disconnect the test device, record a sale and reopen the app. Verify that the sale appears exactly once. If the project has a production build or desktop package, run the documented command and try the result locally. The checkboxes record your progress. The Architect never runs generated commands.
+
+### Clarifying a short idea
+
+Start with what you want to build. The first request can produce designs immediately or ask up to five questions that affect the design. For a checkout app, who can issue a refund may matter more than which library draws a receipt.
+
+- Choose an option, select several where offered, or write your own answer. **Let The Architect Decide** asks each design to propose an assumption. Review it before choosing.
+- You can skip individual questions, including essential ones. **Skip clarification** ignores all answers. Skipped decisions stay open. Prior draft answers remain in browser storage. Keep secrets and personal details out of the form.
+- Your answers take priority over conflicting wording in the original idea. Check any highlighted changes and compare the design with **Your requirements**. The model can miss a conflict.
+- Answering or skipping after questions appear takes one more request for blueprints. Returning to the unchanged idea keeps your answers. Changing the idea clears them after confirmation. **Edit answers** starts a fresh comparison. If you already chose a design, the previously saved version stays in **History**.
+- Use **Discuss** to change an approved design in place. An applied proposal takes priority over the original answers. See [how clarification works](CLARIFICATION.md) for verification and limits.
 
 ### If a step stalls
 
@@ -104,7 +114,7 @@ The browser derives a key from your passphrase with PBKDF2 and uses AES-GCM to e
 - If you forget the passphrase, click **Delete key** on the unlock screen and reconnect. This clears the saved connection and leaves your projects intact. The key remains valid in 9router.
 - Drafts, project history and Markdown downloads are **unencrypted**. Keep secrets out of ideas, discussions and prompts. Clearing site data removes the browser’s saved copy.
 - Before you choose a blueprint, the browser saves the idea, experience level, target skills and count. Unchosen cards alone and unsent feedback do not survive a reload. After selection, the browser also saves the options, discussion and generated steps. Use one tab per project to avoid overwriting changes. Wait for saves to finish before closing.
-- The reviewer and prompt writer receive the original idea along with the approved design. Review the provider selection before resuming a project with a different account or provider.
+- The selected provider receives your idea and submitted answers. Review and prompt generation use the original idea and approved design, including its clarification rules. Review the provider selection before resuming a project with a different account or provider.
 
 See [Architecture](ARCHITECTURE.md) for the design and [Security](SECURITY.md) for limitations and verification steps.
 

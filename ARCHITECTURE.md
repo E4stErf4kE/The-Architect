@@ -38,12 +38,20 @@ The browser checks whether 9router allows the app to send a request across ports
 
 ## How a design becomes prompts
 
-1. **Idea** sends the brief, preferences and requested count. The app checks each flowchart with Mermaid before showing the compact cards. It draws a diagram when you expand its card.
+1. **Idea** sends the brief, preferences and requested count. The first reply contains blueprints or one group of up to five questions. Answering or skipping sends one blueprint-only request. The app checks each flowchart with Mermaid before showing the compact cards. It draws a diagram when you expand its card.
 2. **Discuss** starts with the chosen blueprint. The latest user turn contains the original idea, current approved blueprint and any new feedback as JSON. The reviewer sees up to ten non-system messages, including correction turns. The system message contains no generated project text. A proposal changes the design only when you click **Apply**. **Undo** restores its previous version.
 3. **Finalize** sends the idea and approved blueprint to the planner. Discussion messages stay out of this request. The planner returns ordered tasks with dependencies and deliverables.
 4. **Prompts** asks the writer for one step at a time. The app saves completed steps and checklist progress so it can skip them on resume. It builds all three Markdown downloads locally.
 
 When a blueprint is generated or a proposal is applied, an invalid diagram gets one repair request. Only the flowchart source and diagnostic go to the selected model. The app checks the replacement with Mermaid before using it. Opening a saved project never starts a repair. Expand **Details** to copy the source and error or click **Fix flowchart** to request another repair.
+
+### Clarification and approval
+
+[Idea generation](src/features/blueprint/generate.ts) uses the existing cancellable request and JSON correction path. The [clarification schema](src/features/blueprint/clarification.ts) validates question IDs, labels, types, options, answer membership and delegation. The original idea stays intact. The second request pairs it with each question’s ID, text and submitted value, delegation or skip. No summary request is needed.
+
+The browser adds explicit answers as named `constraint:Answer/<id>` rules to every candidate. Each delegated ID requires one proposed `decision:Assumption/<id>` per candidate. Open questions include skipped items. Model-reported conflicts must point to an answered ID and quote the original idea. Compare the highlighted changes and proposed assumptions before choosing. The model may overlook or misinterpret a conflict.
+
+Selection approves the candidate under the existing contract and revision rules. Review, planning, writing and checks use that design plus the original idea with superseded excerpts marked. Original answers remain available for comparison. Applying a change can revise or remove a rule. Undo restores the prior design. See [clarification verification](CLARIFICATION.md).
 
 ### How design decisions reach the coding agent
 
@@ -60,7 +68,7 @@ Running locally is a requirement for development. Portability means keeping envi
 
 ## Restoring projects
 
-The [project watcher](src/features/history/projects.ts) saves preferences with an unselected draft and still accepts older idea-only drafts. Selecting a blueprint starts a history record. A Dexie transaction writes the entire project and its draft pointer together. Approval, Undo and Continue rely on shared object references within that record. The app validates the stored shape and retains the original structured clone to preserve those references. History skips unreadable records and reports them. A broken current record falls back to its draft when available.
+The [project watcher](src/features/history/projects.ts) saves preferences and optional clarification with an unselected draft and still accepts older idea-only drafts. A damaged questionnaire falls back to the draft idea and preferences with a warning. Selecting a blueprint starts a history record. A Dexie transaction writes the entire project and its draft pointer together. Approval, Undo and Continue rely on shared object references within that record. The app validates the stored shape and retains the original structured clone to preserve those references. History skips unreadable records and reports them. A broken current record falls back to its draft when available.
 
 New plans contain at most 50 steps. Each step carries the same design revision as the downloads. This is a short deterministic checksum of approved blueprint fields, excluding illustrative diagram repairs, estimates, difficulty and skills. It helps spot mixed snapshots and files. It provides no authentication. The saved-project validator checks the references and revision before opening a new plan. Invalid records stay in IndexedDB. Existing plans without step metadata or revision labels remain accessible, including longer plans. They carry a reminder to verify dependencies manually. The table keys and indexes are unchanged.
 
