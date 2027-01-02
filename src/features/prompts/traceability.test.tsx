@@ -2,7 +2,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Blueprint } from '../../lib/llm'
 import { requirementsOf, traceDesign, unlinkedBrief, validTrace } from '../../lib/llm/requirements'
 import { update, useProject } from '../../store'
-import { designRevision } from './format'
+import { coverage } from './coverage'
+import { currentPlan, designRevision, mappingIssue, parseChecks, parseStep, planFor, stageIds, type PromptStep } from './format'
+import { generateChecks, generatePrompts, recordOutcome, toggleCheck } from './generate'
+import { isSavedProject, openProject, projectData } from '../history/projects'
+import { decide, review, type Review } from '../discuss/review'
 
 const idea = 'Save notes. Browse offline. Keep team data private. Import CSV.'
 const raw: Blueprint = {
@@ -54,4 +58,161 @@ it('preserves exact and explicitly revised identities across insertion, reorder,
   expect(traceDesign({ ...raw, links: [{ ref: 'mvp:2', id: 'REQ-999' }] }, idea, design)).toBeUndefined()
   expect(validTrace({ ...design, trace: design.trace!.slice(1) })).toBe(false)
   expect(validTrace(design, 'wrong brief')).toBe(false)
+})
+
+const revision = designRevision(design)
+const stage = (title: string, covers: number[], uses: string[], dependsOn: number[] = []) =>
+  ({ title, goal: title, work: { deliverable: title, covers, uses, dependsOn } })
+const first = stage('Setup', [], ['module:notes.ts'])
+const write = stage('Write', [1], ['security:Teams', 'constraint:Answer/platform'], [1])
+const read = stage('Read', [2], ['security:Teams'], [1, 2])
+const steps = [first, write, read]
+const planned = steps.map(step => ({ ...step, revision }))
+const assigned = ['REQ-001', 'REQ-003', 'REQ-004']
+const checks = [
+  { kind: 'manual', action: 'Save one note.', expected: 'One note appears.', requirements: ['REQ-001'] },
+  { kind: 'automated', action: 'Run isolation tests.', expected: 'Other teams cannot read that note.', requirements: ['REQ-001', 'REQ-003'] },
+  { kind: 'build', action: 'Build locally.', expected: 'Exit code 0.', requirements: [] },
+]
+const lines = checks.map(c => JSON.stringify(c)).join('\n')
+function body(index: number, ids = stageIds(steps[index], design)) {
+  return JSON.stringify({ step: index + 1, uses: steps[index].work.uses, requirements: ids }) +
+    '\nImplement ' + steps[index].title
+}
+const result = parseStep(body(1) + '\n===CHECKS===\n' + lines, write, 1, assigned)
+const withChecks: PromptStep[] = [planned[0], { ...planned[1], result }, planned[2]]
+const state = useProject.getState
+
+it('enforces mandatory assignments while permitting foundations and cross-cutting rules', () => {
+  expect(planFor(design).parse({ steps })).toEqual({ steps })
+  expect(steps.map(step => stageIds(step, design))).toEqual([[], assigned, ['REQ-002', 'REQ-003']])
+  for (const invalid of [
+    [first, stage('Write', [1], ['security:Teams']), read],
+    [first, stage('Write', [1], ['constraint:Answer/platform']), stage('Read', [2], [])],
+    [first, write, stage('Read', [2], ['security:Ghost'])],
+    [first, write, stage('Read', [2], ['security:Teams', 'security:Teams'])],
+    [first, write, stage('Read', [2], [], [3])], [first, write, stage('Read', [3], [])],
+  ]) expect(planFor(design).safeParse({ steps: invalid }).success).toBe(false)
+  const gap = coverage(design, planned.slice(0, 2))!
+  expect(gap.planned).toBe(3)
+  expect(gap.rows[1].stages).toEqual([])
+  expect(gap.rows[1].status).toBe('Defined')
+  expect(currentPlan(planned.slice(0, 2), design)).toBe(false)
+})
+
+it('validates writer, check and restored stage references without equating mapping with implementation', () => {
+  for (const ids of [[], assigned.slice(1), [...assigned, 'REQ-999'], ['REQ-001', 'REQ-001', 'REQ-004']]) {
+    expect(() => parseStep(body(1, ids), write, 1, assigned)).toThrow(/Requirement/)
+  }
+  for (const bad of [{ requirements: ['REQ-002'] }, { requirements: ['REQ-001', 'REQ-001'] },
+    { expected: '' }, { expected: checks[0].action }, { kind: 'invented' }]) {
+    const malformed = checks.map((c, i) => JSON.stringify(i ? c : { ...c, ...bad })).join('\n')
+    expect(parseChecks(malformed, assigned)).toEqual([])
+    expect(parseStep(body(1) + '\n===CHECKS===\n' + malformed, write, 1, assigned)).toMatchObject({ prompt: 'Implement Write', checks: [] })
+  }
+  const report = coverage(design, withChecks)!
+  expect(report).toMatchObject({ total: 4, planned: 4, checked: 2, unresolved: 1 })
+  expect(report.rows[0].checks.map(c => c.id)).toEqual(['S2-V1-C1', 'S2-V1-C2'])
+  expect(report.rows[2].stages).toEqual([2, 3])
+  expect(report.rows[2].status).toBe('Planned')
+  expect(report.rows[3].checks).toHaveLength(0)
+  expect(coverage(raw, withChecks)).toBeUndefined()
+  const stale = structuredClone(withChecks)
+  stale[1].revision = 'old'
+  expect(mappingIssue(stale, design)).toMatch(/Outdated/)
+  expect(coverage(design, stale)?.checked).toBe(0)
+  stale[1].revision = revision
+  stale[1].result!.receipt!.stage = 1
+  expect(mappingIssue(stale, design)).toMatch(/stage/)
+  stale[1].result!.receipt!.stage = 2
+  stale[1].result!.checks[0].link!.requirements = ['REQ-002']
+  expect(mappingIssue(stale, design)).toMatch(/check/)
+})
+
+it('requires explicit user evidence for every linked outcome, independently of checklist progress', () => {
+  update({ selected: design, prompts: withChecks })
+  const status = () => coverage(design, state().prompts)!.rows[0].status
+  toggleCheck(1, 0)
+  toggleCheck(1, 1)
+  expect(status()).toBe('Planned')
+  recordOutcome(1, 0, 'reported')
+  expect(status()).toBe('Reported implemented · user')
+  recordOutcome(1, 1, 'blocked')
+  expect(status()).toBe('Blocked · user')
+  recordOutcome(1, 0, 'confirmed')
+  recordOutcome(1, 1, 'confirmed')
+  expect(status()).toBe('Verified · user')
+  toggleCheck(1, 0)
+  expect(status()).toBe('Planned')
+})
+
+function mock(...answers: (string | object)[]) {
+  const requests: { role: string, content: string }[][] = []
+  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+    requests.push(JSON.parse(String(init.body)).messages)
+    const answer = answers.shift()
+    if (!answer) throw Error('Unexpected request')
+    const content = typeof answer === 'string' ? answer : JSON.stringify(answer)
+    return Response.json({ choices: [{ message: { content } }] })
+  })
+  return requests
+}
+const snapshot = () => structuredClone({ ...projectData(state()), id: 'notes', updatedAt: 1, step: 3 as const })
+
+it('recovers a missing mandatory reference once, isolates failed regeneration and retains prior evidence', async () => {
+  update({ idea, selected: design, model: 'example', key: crypto.randomUUID() })
+  const requests = mock({ steps: [first, stage('Write', [1], []), read] }, { steps },
+    body(0), body(1) + '\n===CHECKS===\n' + lines, body(2), body(1, []), body(1), lines)
+  await generatePrompts()
+  expect(requests).toHaveLength(5)
+  expect(requests[1].at(-1)?.content).toContain('REQ-004')
+  expect(JSON.parse(requests[3][1].content).blueprint.mvpFeatures).toEqual(['Save notes', null])
+  toggleCheck(1, 0)
+  recordOutcome(1, 0, 'confirmed')
+  const saved = snapshot()
+  expect(isSavedProject(saved)).toBe(true)
+  update(openProject(saved))
+  await generatePrompts()
+  expect(requests).toHaveLength(5)
+  await generatePrompts(1)
+  expect(state().prompts[1].result?.checks[0].outcome).toBe('confirmed')
+  expect(state().prompts[1].error).toContain('Requirement')
+  await generatePrompts(1)
+  expect(state().prompts[1].earlier?.[0].checks[0].outcome).toBe('confirmed')
+  expect(coverage(design, state().prompts)?.checked).toBe(0)
+  await generateChecks(1)
+  expect(coverage(design, state().prompts)?.rows[0].checks[0].id).toBe('S2-V3-C1')
+  expect(isSavedProject(snapshot())).toBe(true)
+  const invalid = snapshot()
+  invalid.prompts[1].result!.checks[0].link!.requirements = ['REQ-999']
+  expect(isSavedProject(invalid)).toBe(false)
+  expect(requests).toHaveLength(8)
+})
+
+it('archives a plan under its own blueprint on Apply and Undo and never reuses a retired ID', async () => {
+  update({ idea, selected: design, model: 'example', key: crypto.randomUUID(), step: 2, prompts: withChecks })
+  const reply = { reply: 'Revise', impact: 'New import', verdict: 'alternative', proposal: {
+    ...raw, mvpFeatures: ['Write a rich note', 'Browse offline', 'Import CSV'], links: [{ ref: 'mvp:1', id: 'REQ-001' }],
+  } }
+  mock(reply, reply)
+  const { messages } = await review(design, [], idea)
+  update({ messages })
+  await decide(messages[0] as Review, 'applied')
+  expect(state().prompts).toEqual([])
+  const revised = state().selected!
+  expect(revised.trace?.[0]).toMatchObject({ id: 'REQ-001', version: 2 })
+  expect(revised.trace?.[2].id).toBe('REQ-007')
+  const saved = snapshot()
+  expect(isSavedProject(saved)).toBe(true)
+  update(openProject(saved))
+  const entry = state().messages[0] as Review
+  expect(entry.beforePlan).toEqual(withChecks)
+  const newPlan = [{ ...stage('Everything', [1, 2, 3], write.work.uses), revision: designRevision(revised) }]
+  update({ prompts: newPlan })
+  decide(entry, 'undone')
+  expect((state().messages[0] as Review).afterPlan).toEqual(newPlan)
+  expect(state().selected?.trace).toEqual(design.trace)
+  expect(isSavedProject(snapshot())).toBe(true)
+  const next = await review(state().selected!, state().messages, idea)
+  expect((next.messages.at(-1) as Review).proposal?.trace?.[2].id).toBe('REQ-008')
 })

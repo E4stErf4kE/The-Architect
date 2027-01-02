@@ -1,9 +1,10 @@
 import { drafts, projects, saveProject, type SavedProject } from '../../lib/db'
 import { blueprint, blueprintCounts, critique } from '../../lib/llm'
 import { containsKey } from '../../lib/llm/router'
+import { validTrace } from '../../lib/llm/requirements'
 import { z } from '../../lib/zod'
 import { blankProject, connected, update, useProject, type Project } from '../../store'
-import { currentPlan, plannedStep } from '../prompts/format'
+import { currentPlan, plannedStep, savedResult } from '../prompts/format'
 import { answerContainsKey, clarification, readyToSubmit, validConflicts } from '../blueprint/clarification'
 
 const preferences = z.object({
@@ -11,6 +12,11 @@ const preferences = z.object({
 })
 const draftSchema = preferences.partial({ level: true, targetSkills: true, blueprintCount: true })
   .extend({ projectId: z.string().optional() })
+// Older projects may contain more steps than the current generation limit.
+const savedSteps = z.array(plannedStep.extend({
+  revision: z.string().optional(), invalidHint: z.boolean().optional(),
+  result: savedResult.optional(), earlier: z.array(savedResult).optional(), error: z.string().optional(),
+}))
 const savedProject = preferences.extend({
   clarification: clarification.optional(),
   id: z.string().min(1), updatedAt: z.number().refine(value => Number.isFinite(new Date(value).getTime())),
@@ -18,23 +24,24 @@ const savedProject = preferences.extend({
   messages: z.array(z.discriminatedUnion('role', [
     z.object({ role: z.literal('user'), content: z.string() }),
     critique.extend({ role: z.literal('assistant'), base: blueprint,
+      beforePlan: savedSteps.optional(), afterPlan: savedSteps.optional(),
       decision: z.enum(['applied', 'rejected', 'undone']).optional() }),
   ])),
-  // Older projects may contain more steps than the current generation limit.
-  prompts: z.array(plannedStep.extend({
-    revision: z.string().optional(), invalidHint: z.boolean().optional(),
-    result: z.object({ prompt: z.string().trim().min(1), checks: z.array(z.object({
-      text: z.string(), done: z.boolean(),
-    })) }).optional(),
-    error: z.string().optional(),
-  })),
+  prompts: savedSteps,
 })
 
 export function isSavedProject(value: unknown): value is SavedProject {
   // Zod's parsed copy would break the shared object identities used for Apply and Undo.
   const parsed = savedProject.safeParse(value)
   if (!parsed.success) return false
-  const { idea, clarification: session, prompts, selected } = parsed.data
+  const { idea, clarification: session, prompts, selected, options, messages } = parsed.data
+  if (![selected, ...options].every(card => validTrace(card, idea))) return false
+  for (const entry of messages) {
+    if (entry.role === 'user') continue
+    if (!validTrace(entry.base, idea) || (entry.proposal && !validTrace(entry.proposal, idea)) ||
+      (entry.beforePlan && !currentPlan(entry.beforePlan, entry.base)) ||
+      (entry.afterPlan && (!entry.proposal || !currentPlan(entry.afterPlan, entry.proposal)))) return false
+  }
   return (!session || ((session.skipped || readyToSubmit(session)) && validConflicts(session, idea))) &&
     currentPlan(prompts, selected)
 }

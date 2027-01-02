@@ -71,7 +71,7 @@ it.each(['9router', 'ChatGPT'])('propagates a clarified full-stack task manager 
   const { requests, addresses } = provider({ questions }, proposals,
     { verdict: 'caution', reply: 'Review device sync.', impact: 'Scope', proposal: null },
     { steps: [{ title: 'Tasks', goal: 'Save tasks', work: { deliverable: 'Task form', covers: [1], dependsOn: [], uses } }] },
-    JSON.stringify({ step: 1, uses }) + '\nBuild a local task form for my team.',
+    JSON.stringify({ step: 1, uses, requirements: ['REQ-001', 'REQ-002', 'REQ-003'] }) + '\nBuild a local task form for my team.',
     'Add a task. Expect one row.\nRestart. Expect one saved task.\nRemove it. Expect no rows.')
   await generateBlueprints()
   expect(state().options).toEqual([])
@@ -115,6 +115,7 @@ it.each(['9router', 'ChatGPT'])('propagates a clarified full-stack task manager 
   for (const input of inputs.slice(2)) {
     expect(input).toMatchObject({ idea, superseded: ['personal'] })
     expect(input.requirements).toBeUndefined()
+    if (input.stepNumber || input.prompt) expect(input.requirementIds).toEqual(['REQ-001', 'REQ-002', 'REQ-003'])
     expect(input.blueprint?.architecture ?? input.architecture).toEqual(selected.architecture)
   }
   const { prompts } = state()

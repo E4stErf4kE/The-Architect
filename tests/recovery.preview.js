@@ -18,9 +18,9 @@ async page => {
     JSON.stringify({ blueprints: [blueprint] }),
     JSON.stringify({ reply: 'Keep offline support.', verdict: 'agree', impact: 'Local', proposal: null }),
     JSON.stringify({ steps: [step, { title: 'README', goal: 'Document limitations', work: { dependsOn: [1], covers: [], uses: [], deliverable: 'README' } }] }),
-    '{"step":1,"uses":[]}\nSave offline.\n===CHECKS===\nSave a note.\nRestart.\nRead it.',
+    '{"step":1,"uses":[],"requirements":["REQ-001"]}\nSave offline.\n===CHECKS===\nSave a note.\nRestart.\nRead it.',
     null,
-    '{"step":2,"uses":[]}\nWrite the README.\n===CHECKS===\nInstall.\nTest.\nRead limitations.',
+    '{"step":2,"uses":[],"requirements":[]}\nWrite the README.\n===CHECKS===\nInstall.\nTest.\nRead limitations.',
   ]
   const requests = []
   let instructions
@@ -126,7 +126,7 @@ async page => {
       }
     }
     const replacement = 'Create AGENTS.md and implement saveNote in notes.ts. Verify one saved note after restart. Commit and stop.'
-    answers.push('{"step":1,"uses":[]}\n' + replacement + '\n===CHECKS===\nSave a note. Expect success.\nRestart. Expect one note.\nRead it. Expect the original text.')
+    answers.push('{"step":1,"uses":[],"requirements":["REQ-001"]}\n' + replacement + '\n===CHECKS===\nSave a note. Expect success.\nRestart. Expect one note.\nRead it. Expect the original text.')
     await button('Regenerate').first().click()
     await tab.getByText(replacement, { exact: true }).waitFor()
     check(!await tab.locator('.prompt').first().locator('.prompt-review').count(), 'Stale review after regeneration')

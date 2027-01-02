@@ -25,12 +25,15 @@ async page => {
     conflicts: [{ id: 'users', original: 'personal' }] }
   const calls = []
   const errors = []
+  const uses = ['constraint:Answer/users', 'constraint:Answer/roles', 'constraint:Answer/offline',
+    'decision:Assumption/device', 'constraint:Answer/limits']
+  const requirements = Array.from({ length: 6 }, (_, i) => 'REQ-00' + (i + 1))
   const replies = [{ questions }, 'hold', 'fail', result,
     { reply: 'Check the access rules.', verdict: 'caution', impact: 'Permissions', proposal: null },
     { steps: [{ title: 'Setup', goal: 'Implement tasks.', work: {
-      deliverable: 'Task form', covers: [1], dependsOn: [], uses: ['constraint:Answer/users'],
+      deliverable: 'Task form', covers: [1], dependsOn: [], uses,
     } }] },
-    '{"step":1,"uses":["constraint:Answer/users"]}\nBuild local tasks.\n===CHECKS===\nSave\nRestart\nRead',
+    JSON.stringify({ step: 1, uses, requirements }) + '\nBuild local tasks.\n===CHECKS===\nSave\nRestart\nRead',
     { blueprints: [card] }, { blueprints: [card] },
   ]
   const check = (ok, message) => { if (!ok) throw Error(message) }

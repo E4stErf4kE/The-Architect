@@ -7,9 +7,12 @@ import { run, update, useProject } from '../../store'
 import { FLOWCHART_RULES } from '../blueprint/prompt'
 import { briefContext, withClarification, type Clarification } from '../blueprint/clarification'
 import { checkFlowchart } from '../blueprint/repairFlowchart'
+import type { PromptStep } from '../prompts/format'
 
 type Decision = 'applied' | 'rejected' | 'undone'
-export type Review = Critique & { role: 'assistant', base: Blueprint, decision?: Decision }
+export type Review = Critique & {
+  role: 'assistant', base: Blueprint, decision?: Decision, beforePlan?: PromptStep[], afterPlan?: PromptStep[]
+}
 export type DiscussionMessage = { role: 'user', content: string } | Review
 
 const reviewerPrompt = `You are a critical technical reviewer. Do not agree by default. On the first turn, compare the blueprint with the idea, flag missing requirements, review the main tradeoff and ask one focused question. On later turns, respond to feedback. Check scope, complexity, consistency, security, local testing and portability. If it is a bad idea, say so plainly, explain why and offer a better option. If it is good, say so briefly. Reply in the user's language. Respond with JSON only.
@@ -75,8 +78,11 @@ export function decide(review: Review, decision: Decision) {
     if (review.decision !== 'applied' || proposal !== state.selected) return
   } else if (review.decision || review.base !== state.selected) return
 
+  // Keep each superseded plan with its own blueprint. It never re-enters the active writer.
+  const archive = !state.prompts.length || decision === 'rejected' ? {} :
+    decision === 'applied' ? { beforePlan: state.prompts } : { afterPlan: state.prompts }
   const messages = (next = proposal) => state.messages.map(entry =>
-    entry === review ? { ...review, decision, proposal: next } : entry)
+    entry === review ? { ...review, ...archive, decision, proposal: next } : entry)
   if (decision === 'applied') {
     return run('Checking flowchart…', async signal => {
       const selected = await checkFlowchart(proposal, signal)

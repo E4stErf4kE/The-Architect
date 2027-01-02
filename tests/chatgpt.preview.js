@@ -19,7 +19,7 @@ async page => {
     JSON.stringify({ blueprints: [blueprint] }), JSON.stringify(critique),
     JSON.stringify({ ...critique, reply: 'Keep search.' }),
     JSON.stringify({ steps: [{ title: 'Setup', goal: 'Install dependencies.', work: { dependsOn: [], covers: [1], uses: [], deliverable: 'Local notes' } }] }),
-    '{"step":1,"uses":[]}\nBuild notes.\n===CHECKS===\nStart\nRead\nClick',
+    '{"step":1,"uses":[],"requirements":["REQ-001"]}\nBuild notes.\n===CHECKS===\nStart\nRead\nClick',
   ]
   const requests = []
   const catalogs = []
