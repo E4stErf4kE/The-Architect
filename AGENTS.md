@@ -1,4 +1,6 @@
-﻿# The Architect
+# The Architect
+
+These instructions govern development of The Architect. The generated AGENTS.md in a user’s project has its own project-specific rules.
 
 Turn a project idea into one to five blueprints. Let the user choose a design, discuss tradeoffs with a critical AI and generate ordered prompts for a coding agent.
 
@@ -19,4 +21,4 @@ Turn a project idea into one to five blueprints. Let the user choose a design, d
 - End every in-app system prompt, including flowchart repair and checklist generation, with `LOCAL_SCOPE` from `src/lib/llm/scope.ts`. The approved blueprint takes precedence over the brief and plan. Only applied changes update the design.
 - Each generated project's AGENTS.md must state that the project runs locally, stays ready to deploy and must not set up deployment. Adapt instructions to the approved project. Keep deployment and operations outside the generated work.
 - Use stable Vite, React, strict TypeScript, Tailwind CSS, Zustand, Zod, Dexie and Vitest. Check official docs when updating. Justify each new dependency before adding it. Write UI, code and comments in English. No analytics, external CDN scripts or remote fonts.
-- Commit after every step. Verify with `npm test`, `npm run build` and `npm run dev`. Use simulated providers and synthetic credentials for tests.
+- Commit after every step. Match CI on Node.js 26 with `npm ci`, `npm test` and `npm run build` (strict type check and Vite). Smoke-test `npm run dev` on localhost. Run the relevant `tests/*.preview.js` checks against the built UI as described in `SECURITY.md`. Use simulated providers and synthetic credentials for tests.
