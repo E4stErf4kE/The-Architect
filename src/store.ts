@@ -5,6 +5,7 @@ import type { Plan } from './lib/llm/chatgpt'
 import type { DiscussionMessage } from './features/discuss/review'
 import type { PromptStep } from './features/prompts/format'
 import type { Clarification } from './features/blueprint/clarification'
+import type { Feedback } from './features/feedback/model'
 
 export type Project = {
   idea: string
@@ -16,10 +17,12 @@ export type Project = {
   selected?: Blueprint
   messages: DiscussionMessage[]
   prompts: PromptStep[]
+  feedback?: Feedback
 }
 
 type State = Project & {
   projectId?: string
+  opened?: { updatedAt: number }
   step: number
   url: string
   key: string
@@ -32,7 +35,7 @@ type State = Project & {
   storageError: string
 }
 
-export const downstream = { projectId: undefined, selected: undefined, messages: [], prompts: [] }
+export const downstream = { projectId: undefined, opened: undefined, selected: undefined, messages: [], prompts: [], feedback: undefined }
 export const blankProject = {
   idea: '', clarification: undefined, level: '', targetSkills: '', blueprintCount: 'Auto' as const, options: [], ...downstream,
 }
@@ -57,7 +60,7 @@ export async function run(
   const { step, busy: pending } = useProject.getState()
   if (pending) return
   const controller = new AbortController()
-  update({ busy, error: '', request: step === 1 || step === 2 ? controller : undefined })
+  update({ busy, error: '', request: step >= 1 ? controller : undefined })
   try {
     const result = await action(controller.signal)
     if (!controller.signal.aborted) update(result)

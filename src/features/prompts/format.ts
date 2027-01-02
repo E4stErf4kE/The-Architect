@@ -35,10 +35,13 @@ export const savedCheck = z.object({
 export type Check = z.infer<typeof savedCheck>
 export const savedResult = z.object({
   prompt: z.string().trim().min(1), checks: z.array(savedCheck),
+  corrective: z.literal(true).optional(),
   receipt: z.strictObject({ stage: z.int().positive(), edition: z.int().positive(), requirements: ids }).optional(),
 })
 export type PromptResult = z.infer<typeof savedResult>
 export type PromptStep = PlannedStep & {
+  pending?: 'review' | 'correct' | 'replace'
+  attempted?: true
   revision?: string
   invalidHint?: boolean
   result?: PromptResult
@@ -141,6 +144,7 @@ export function mappingIssue(steps: PromptStep[], selected: Blueprint, requireCo
     if (issue) return issue
   }
   for (const [index, step] of steps.entries()) {
+    if (step.pending === 'replace' && step.attempted) return 'An attempted stage needs corrective work.'
     const expected = selected.trace ? stageIds(step, selected) : undefined
     let edition = 0
     const results = step.result ? [...step.earlier ?? [], step.result] : step.earlier ?? []

@@ -158,7 +158,7 @@ function stepDetails(step: PromptStep, prompts: PromptStep[], blueprint: Bluepri
 
 export function copyText(prompts: PromptStep[], index: number, blueprint: Blueprint, projectId = '') {
   const step = prompts[index]
-  if (!step?.result || !currentPlan(prompts, blueprint)) return ''
+  if (!step?.result || step.pending || !currentPlan(prompts, blueprint)) return ''
   const { deploy, notes } = reviewPrompt(step, index, prompts.length, blueprint)
   return [
     revision(blueprint) + ' · ' + line(blueprint.name) + ' · Step ' + (index + 1) + ' — ' + line(step.title),
@@ -168,6 +168,7 @@ export function copyText(prompts: PromptStep[], index: number, blueprint: Bluepr
     'Purpose — ' + line(blueprint.description),
     ...clarificationLines(blueprint),
     'Stack — ' + blueprint.techStack.map(tool => line(tool.name)).join(', '),
+    ...(step.result.corrective ? ['Corrective work only. Inspect existing implementation and preserve completed work.'] : []),
     'Goal — ' + line(step.goal), ...stepDetails(step, prompts, blueprint),
     ...(step.provides ? ['Planned interface — ' + line(step.provides)] : []),
     ...(deploy ? [deploymentNote] : []),
@@ -186,6 +187,7 @@ export function copyText(prompts: PromptStep[], index: number, blueprint: Bluepr
 export function promptsMarkdown(prompts: PromptStep[], blueprint: Blueprint, projectId = '') {
   if (!prompts.length) throw new Error('Finish all prompts before exporting.')
   if (!currentPlan(prompts, blueprint)) throw new Error('These steps belong to a different design.')
+  if (prompts.some(step => step.pending)) throw new Error('Resolve affected prompts before exporting.')
   const map = coverage(blueprint, prompts)
   const context = [
     '# Implementation prompts', '', revision(blueprint), '',
@@ -214,6 +216,7 @@ export function promptsMarkdown(prompts: PromptStep[], blueprint: Blueprint, pro
       (outcome ? ' · User statement — ' + outcomes[outcome] : ''))
     return [
       '## ' + (index + 1) + '. ' + literal(title), '',
+      ...(result.corrective ? ['**Corrective work** — Inspect existing implementation and preserve completed work.', ''] : []),
       '**Goal** — ' + literal(goal), '',
       fenced(stepDetails(step, prompts, blueprint).join('\n')), '',
       ...(provides ? ['**Planned interface** — ' + literal(provides), ''] : []),

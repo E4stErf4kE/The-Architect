@@ -5,6 +5,7 @@ import { validTrace } from '../../lib/llm/requirements'
 import { z } from '../../lib/zod'
 import { blankProject, connected, update, useProject, type Project } from '../../store'
 import { currentPlan, plannedStep, savedResult } from '../prompts/format'
+import { feedbackSchema } from '../feedback/model'
 import { answerContainsKey, clarification, readyToSubmit, requirements, validConflicts } from '../blueprint/clarification'
 
 const preferences = z.object({
@@ -14,10 +15,12 @@ const draftSchema = preferences.partial({ level: true, targetSkills: true, bluep
   .extend({ projectId: z.string().optional() })
 // Older projects may contain more steps than the current generation limit.
 const savedSteps = z.array(plannedStep.extend({
+  pending: z.enum(['review', 'correct', 'replace']).optional(), attempted: z.literal(true).optional(),
   revision: z.string().optional(), invalidHint: z.boolean().optional(),
   result: savedResult.optional(), earlier: z.array(savedResult).optional(), error: z.string().optional(),
 }))
 const savedProject = preferences.extend({
+  feedback: feedbackSchema.optional(),
   clarification: clarification.optional(),
   id: z.string().min(1), updatedAt: z.number().refine(value => Number.isFinite(new Date(value).getTime())),
   step: z.literal([2, 3]), options: z.array(blueprint), selected: blueprint,
@@ -34,7 +37,8 @@ export function isSavedProject(value: unknown): value is SavedProject {
   // Zod's parsed copy would break the shared object identities used for Apply and Undo.
   const parsed = savedProject.safeParse(value)
   if (!parsed.success) return false
-  const { idea, clarification: session, prompts, selected, options, messages } = parsed.data
+  const { idea, clarification: session, prompts, selected, options, messages, feedback, id } = parsed.data
+  if (feedback?.reports.some(record => record.project && record.project !== id)) return false
   const skipped = new Set(session && requirements(session).filter(row => row.skipped).map(row => row.id))
   const valid = (card: typeof selected) => validTrace(card, idea) &&
     !card.trace?.some(r => r.skippedQuestion && !skipped.has(r.skippedQuestion))
@@ -53,11 +57,12 @@ export function isSavedProject(value: unknown): value is SavedProject {
 // structured clone so shared references used by Apply, Undo and Continue survive.
 export function projectData(data: Project): Project {
   const { idea, clarification, level, targetSkills, blueprintCount, options, selected, messages, prompts } = data
-  return { idea, clarification, level, targetSkills, blueprintCount, options, selected, messages, prompts }
+  return { idea, clarification, level, targetSkills, blueprintCount, options, selected, messages, prompts, feedback: data.feedback }
 }
 
 export function openProject(project: SavedProject) {
-  return { ...projectData(project), projectId: project.id, step: project.step, error: '', storageError: '' }
+  return { ...projectData(project), projectId: project.id, opened: { updatedAt: project.updatedAt },
+    step: project.step, error: '', storageError: '' }
 }
 
 // Switching providers should preserve even the blueprints that haven't been chosen yet.
@@ -89,12 +94,14 @@ export async function restoreWorkspace() {
 
 export function watchProjects() {
   let revision = 0
+  let cursor: { updatedAt?: number } = { ...useProject.getState().opened }
   let pending = 0
   function warnBeforeClose(event: BeforeUnloadEvent) {
     event.preventDefault()
     event.returnValue = true
   }
   return useProject.subscribe((state, previous) => {
+    if (state.projectId !== previous.projectId || state.opened !== previous.opened) cursor = { ...state.opened }
     // Unlock restores a snapshot. Locking and changing connection fields never write project data.
     if (!connected(state) || !connected(previous)) {
       revision++
@@ -103,7 +110,7 @@ export function watchProjects() {
     const { projectId, step, idea, key, level, targetSkills, blueprintCount, clarification: session } = state
     let write: Promise<unknown>
     if (projectId && state.selected) {
-      if (state.projectId === previous.projectId && state.messages === previous.messages &&
+      if (state.projectId === previous.projectId && state.feedback === previous.feedback && state.messages === previous.messages &&
         state.prompts === previous.prompts && state.selected === previous.selected &&
         (step === previous.step || step < 2)) return
       const data = projectData(state)
@@ -112,7 +119,7 @@ export function watchProjects() {
         update({ storageError: 'Remove the 9router key from project text before saving.' })
         return
       }
-      write = saveProject({ ...data, id: projectId, updatedAt: Date.now(), step: step === 3 ? 3 : 2 })
+      write = saveProject({ ...data, id: projectId, updatedAt: Date.now(), step: step === 3 ? 3 : 2 }, cursor)
     } else {
       if (!previous.projectId && previous.idea === idea && previous.level === level &&
         previous.targetSkills === targetSkills && previous.blueprintCount === blueprintCount &&
@@ -130,8 +137,10 @@ export function watchProjects() {
     if (++pending === 1 && typeof window !== 'undefined') window.addEventListener('beforeunload', warnBeforeClose)
     write.then(() => {
       if (saving === revision && useProject.getState().storageError) update({ storageError: '' })
-    }).catch(() => {
-      if (saving === revision) update({ storageError: 'Changes could not be saved in this browser. Check available storage.' })
+    }).catch(error => {
+      if (saving === revision) update({ storageError: error?.name === 'ProjectConflict'
+        ? 'Project changed or was deleted in another tab. Local changes are unsaved. Reopen from History before continuing.'
+        : 'Changes could not be saved in this browser. Check available storage.' })
     }).finally(() => {
       if (--pending === 0 && typeof window !== 'undefined') window.removeEventListener('beforeunload', warnBeforeClose)
     })

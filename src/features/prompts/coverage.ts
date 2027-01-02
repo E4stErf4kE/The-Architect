@@ -35,6 +35,7 @@ export function coverage(card: Blueprint, steps: PromptStep[]) {
     steps.forEach((step, index) => {
       const ids = stageIds(step, card)
       for (const id of ids) stages.set(id, [...stages.get(id) ?? [], index + 1])
+      if (step.pending) return
       const result = step.result
       if (!result?.receipt) return
       result.checks.forEach((check, i) => {

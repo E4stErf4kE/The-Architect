@@ -15,11 +15,15 @@ export const drafts = db.table<Draft, string>('drafts')
 export const projects = db.table<SavedProject, string>('projects')
 const settings = db.table<SavedSettings, string>('settings')
 
-export function saveProject(project: SavedProject) {
+// Each opened snapshot owns one cursor. Serialized transactions advance it only on commit.
+export function saveProject(project: SavedProject, cursor: { updatedAt?: number }) {
   return db.transaction('rw', projects, drafts, async () => {
+    const current = await projects.get(project.id)
+    if (current?.updatedAt !== cursor.updatedAt) throw Object.assign(new Error(), { name: 'ProjectConflict' })
+    if (current) project.updatedAt = Math.max(project.updatedAt, current.updatedAt + 1)
     await projects.put(project)
     await drafts.put({ id: 'current', idea: project.idea, projectId: project.id })
-  })
+  }).then(() => { cursor.updatedAt = project.updatedAt })
 }
 
 export function deleteProject(id: string) {

@@ -38,8 +38,8 @@ function validate<T>(content: string, schema: z.ZodType<T>) {
 export async function chatJSON<T>(
   messages: readonly Message[],
   schema: z.ZodType<T>,
-  { connection = useProject.getState(), signal, historyLimit, retry = true, invalidResponse }: ChatOptions & {
-    historyLimit?: number, retry?: boolean, invalidResponse?: string
+  { connection = useProject.getState(), signal, historyLimit, retry = true, correct = retry, invalidResponse }: ChatOptions & {
+    historyLimit?: number, retry?: boolean, correct?: boolean, invalidResponse?: string
   } = {},
 ): Promise<T> {
   // Keep the selected provider and model fixed through a possible JSON correction.
@@ -56,7 +56,7 @@ export async function chatJSON<T>(
       if (containsKey(JSON.stringify(result.data) ?? '', connection.key)) break
       return result.data
     }
-    if (!retry || containsKey(result.error, connection.key)) break
+    if (!correct || containsKey(result.error, connection.key)) break
     conversation = [
       ...messages,
       { role: 'assistant', content },
