@@ -230,3 +230,20 @@ it('does not replay files for malformed output or mutate the plan on a forged de
   expect(state().feedback).toBeUndefined()
   expect(state().prompts).toBe(prompts)
 })
+
+it('rejects invented source evidence and oversized contexts before persisting a turn', async () => {
+  fetch.mockResolvedValueOnce(response({ ...answer, fileEvidence: 'Source seen' }))
+  expect(await sendFeedback(1, question, [], false)).toBe(false)
+  const large = await attach([], [new File(['"'.repeat(48000)], 'large.txt')], '')
+  expect(() => prepare(state(), 1, question, large)).toThrow(/96,000/)
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(state().feedback).toBeUndefined()
+})
+
+it('isolates references found only in old prompt prose for review and keeps unrelated stages unchanged', () => {
+  const plan = structuredClone(prompts)
+  plan[0].result.prompt = 'Document the rule Private'
+  const change = impact(selected, plan, proposal, idea)!
+  expect(change.prompts[0].pending).toBe('review')
+  expect(change.prompts[4].pending).toBeUndefined()
+})

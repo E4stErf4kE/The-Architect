@@ -8,6 +8,9 @@ import { agentsMarkdown, architectureMarkdown, copyText, promptsMarkdown } from 
 import { designRevision } from '../prompts/format'
 import { coverage } from '../prompts/coverage'
 import { generateChecks, generatePrompts } from '../prompts/generate'
+import { sendFeedback } from '../feedback/assistant'
+import { attach } from '../feedback/files'
+import { template } from '../feedback/report'
 import { editIdea, generateBlueprints } from './generate'
 
 const idea = 'A personal task manager'
@@ -143,6 +146,23 @@ it.each(['9router', 'ChatGPT'])('propagates a clarified full-stack task manager 
     const sizes = requests.map(messages => messages.reduce((n, message) => n + message.content.length, 0))
     console.info(name, 'clarified task manager', sizes.join('/'), sizes.reduce((a, b) => a + b, 0))
   }
+  const report = template({ selected, prompts, projectId: 'tasks' }, 0)
+    .replace('<replace>', 'blocked').replace('<replace>', 'Cannot share tasks').replace('unreported', 'partial')
+  const files = await attach([], [new File([report], 'ta_report.md')], state().key)
+  const feedback = provider({ reply: 'Check sharing locally.', findings: [{
+    kind: 'Blocking issue', certainty: 'reported', evidence: 'Cannot share tasks',
+    concern: 'Team access', action: 'Check the owner and team rules', stages: [1],
+  }], proposal: null })
+  expect(await sendFeedback(0, 'Which requirement is blocked?', files, true)).toBe(true)
+  const [system, user] = feedback.requests[0]
+  expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
+  expect(user.content).not.toContain('Just me')
+  expect(JSON.parse(user.content)).toMatchObject({
+    approved: { architecture: selected.architecture }, idea, superseded: ['personal'],
+    reports: [{ status: 'blocked' }], stages: [{ ids: ['REQ-001', 'REQ-002', 'REQ-003'] }],
+  })
+  expect(state().feedback?.turns[0].findings[0].kind).toBe('Blocking issue')
+  expect(state().prompts[0].result).toBe(prompts[0].result)
 })
 
 it('keeps delegated decisions distinct from user constraints for a multi-user web app', async () => {

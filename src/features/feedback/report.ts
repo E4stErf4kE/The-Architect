@@ -11,6 +11,7 @@ const stageStates = ['completed', 'partial', 'blocked', 'failed'] as const
 const progress = ['implemented', 'partial', 'blocked', 'missing', 'unreported'] as const
 const outcomes = ['passed', 'failed', 'mixed', 'unrun'] as const
 const note = z.string().trim().min(1).max(600)
+export const unsafeText = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/
 const revision = z.string().regex(/^[a-f0-9]{8}$/)
 export const recordSchema = z.strictObject({
   version: z.literal(1).optional(),
@@ -51,8 +52,18 @@ export function parseReport(text: string, key: string): ReportRecord[] {
       if (lines) throw Error('Close each ta-report block before starting another.')
       lines = []
     } else if (lines && line.trim() === '```') {
+      const json = lines.join('\n')
       let value: unknown
-      try { value = JSON.parse(lines.join('\n')) } catch { throw Error('Invalid JSON in ta-report block ' + (records.length + 1) + '.') }
+      try { value = JSON.parse(json) } catch { throw Error('Invalid JSON in ta-report block ' + (records.length + 1) + '.') }
+      // JSON.parse silently keeps the last duplicate. The only nested keys allowed
+      // by v1 are requirement IDs, so every key must be unique across the block.
+      const keys = new Set<string>()
+      for (const [, token, colon] of json.matchAll(/("(?:\\.|[^"\\])*")(\s*:)?/g)) {
+        if (!colon) continue
+        const field = JSON.parse(token)
+        if (keys.has(field)) throw Error('Duplicate field in ta-report block ' + (records.length + 1) + '.')
+        keys.add(field)
+      }
       const result = recordSchema.safeParse(value)
       if (!result.success) {
         const field = result.error.issues[0].path[0]
@@ -60,7 +71,7 @@ export function parseReport(text: string, key: string): ReportRecord[] {
           'Invalid or missing ' + String(field ?? 'field') + ' in block ' + (records.length + 1) + '. Check the template.')
       }
       if (sensitive(JSON.stringify(result.data), key)) throw Error('Possible credential in report. Redact before attaching.')
-      if (Object.values(result.data).some(value => typeof value === 'string' && /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/.test(value))) {
+      if (Object.values(result.data).some(value => typeof value === 'string' && unsafeText.test(value))) {
         throw Error('Remove unsafe control characters from report records.')
       }
       records.push(result.data)

@@ -93,7 +93,8 @@ function Chat() {
   const [index, select] = useState(0)
   const [draft, setDraft] = useState('')
   const [files, setFiles] = useState<Attachment[]>([])
-  const [accepted, setAccepted] = useState(false)
+  const [acceptedPlan, accept] = useState<typeof prompts>()
+  const accepted = acceptedPlan === prompts
   const [reading, setReading] = useState(false)
   const [error, setError] = useState('')
   const log = useRef<HTMLDivElement>(null)
@@ -108,7 +109,7 @@ function Chat() {
   const blocked = 'error' in input || !!(input.fresh.length ? !accepted : input.duplicates)
   function replace(next: Attachment[]) {
     setFiles(next)
-    setAccepted(false)
+    accept(undefined)
     setError('')
   }
   async function submit() {
@@ -125,7 +126,7 @@ function Chat() {
       <p>Ask about a step or share ta_report.md. The Architect can’t see your project files, enforce reporting or run checks.
         Agent claims and AI analysis need your verification.</p>
       <label htmlFor="assistant-step">Implementation step</label>
-      <select id="assistant-step" value={index} onChange={e => { select(Number(e.target.value)); setAccepted(false) }}>
+      <select id="assistant-step" value={index} onChange={e => { select(Number(e.target.value)); accept(undefined) }}>
         {prompts.map((p, i) => <option key={i} value={i}>{i + 1} · {p.title}</option>)}
       </select>
       <details className="attempt">
@@ -171,7 +172,7 @@ function Chat() {
         {!!input.fresh.length && <div className="brief-gap">
           {input.fresh.map((record, i) => <RecordDetails key={i} record={record}/>)}
           {input.warnings.map(warning => <p key={warning}>{warning}</p>)}
-          <label><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)}/>
+          <label><input type="checkbox" checked={accepted} onChange={e => accept(e.target.checked ? prompts : undefined)}/>
             I reviewed these attempts and accept them as agent claims for this project, including any uncertainties.</label>
         </div>}
         <small>Request size · {input.size.toLocaleString()} characters including project context</small>

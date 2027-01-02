@@ -6,8 +6,9 @@ import type { ReportRecord } from './report'
 // Keep design labels on historical claims so they cannot be mistaken for current evidence.
 export function relevantReports(records: ReportRecord[], project: Project, index: number) {
   const { prompts, selected } = project
-  const plan = planRevision(prompts)
-  const plans = new Set([plan])
+  const currentPlan = planRevision(prompts)
+  const currentDesign = selected && designRevision(selected)
+  const plans = new Set([currentPlan])
   // Only narrow edits preserve stage positions. Stop at any broader Discuss replan.
   for (const review of project.messages.slice().reverse()) {
     if (review.role === 'user' || review.decision !== 'applied') continue
@@ -20,7 +21,8 @@ export function relevantReports(records: ReportRecord[], project: Project, index
     prompts[r.stage - 1] && (r.stage === index + 1 ||
     step.work?.dependsOn.includes(r.stage) || Object.keys(r.requirements ?? {}).some(id => ids?.includes(id))))
     .slice(-5).map(({ design, plan, stage, status, summary, requirements, deviations, blockers, issues, verification, results, impact }) =>
-      ({ design, plan, stage, status, summary, requirements, deviations, blockers, issues, verification, results, impact }))
+      ({ design, plan, stage, status, summary, requirements, deviations, blockers, issues, verification, results, impact,
+        historical: design !== currentDesign || plan !== currentPlan }))
 }
 
 export function remediationContext(project: Project, index: number, corrective: boolean) {

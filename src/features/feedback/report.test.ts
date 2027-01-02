@@ -45,6 +45,16 @@ it('deduplicates attempts across cumulative reports and flags contradictory clai
   expect(() => inspectReport([{ ...report, project: 'other' }], [], snapshot)).toThrow(/different project/)
 })
 
+it('rejects duplicate metadata even through escapes and checks user conflicts without changing user outcomes', () => {
+  expect(() => parseReport(complete.replace('{', '{"projec\\u0074":"unrelated",'), '')).toThrow(/Duplicate/)
+  expect(() => parseReport(complete.replace('Saved', '\\u202eSaved'), '')).toThrow(/control/)
+  const copy = structuredClone(snapshot)
+  copy.prompts[0].result!.checks.push({ text: 'Open', outcome: 'blocked', done: true })
+  const scan = inspectReport([report], [], copy)
+  expect(scan.warnings.join()).toContain('recorded outcomes')
+  expect(copy.prompts[0].result!.checks[0].outcome).toBe('blocked')
+})
+
 it.each([{ version: undefined }, { project: undefined }, { stage: 8 }, { design: '01234567' }, { plan: undefined },
   { requirements: { 'REQ-099': 'partial' as const } }])('isolates uncertain records %#', change => {
   const r = { ...report, ...change }

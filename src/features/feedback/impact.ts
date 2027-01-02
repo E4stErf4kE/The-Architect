@@ -4,16 +4,17 @@ import { hasDeploymentCommand } from '../../lib/llm/scope'
 import { update, useProject, type Project } from '../../store'
 import type { Review } from '../discuss/review'
 import { affectedStages } from '../prompts/coverage'
-import { checkId, currentPlan, designRevision, planRevision, plannedStep, stageIds, type PromptStep } from '../prompts/format'
+import { checkId, currentPlan, designRevision, maxSteps, planRevision, plannedStep, stageIds, type PromptStep } from '../prompts/format'
 import { proposalSchema, type Proposal, type Turn } from './model'
 import { sensitive } from './report'
 
 export function impact(base: Blueprint, steps: PromptStep[], input: Proposal, idea: string) {
   const proposal = proposalSchema.safeParse(input).data
-  if (!proposal || !steps.length || !currentPlan(steps, base) || proposal.stages.some(n => !steps[n - 1])) return
+  if (!proposal || !steps.length || steps.length > maxSteps || !currentPlan(steps, base) || proposal.stages.some(n => !steps[n - 1])) return
   let selected = base
   let plan = steps
   const direct = new Set(proposal.stages)
+  const review = new Set<number>()
   if (proposal.kind === 'plan') {
     const { stage, goal, deliverable, provides } = proposal
     const old = steps[stage - 1]
@@ -23,6 +24,11 @@ export function impact(base: Blueprint, steps: PromptStep[], input: Proposal, id
     plan = steps.map(step => step === old ? updated : step)
     if (planRevision(plan) === planRevision(steps)) return
     direct.add(stage)
+    if (provides && old.provides && provides !== old.provides) {
+      steps.forEach((step, i) => {
+        if (step.result?.prompt.includes(old.provides!)) review.add(i + 1)
+      })
+    }
   }
   if (proposal.kind === 'revision') {
     const { ref, replacement } = proposal
@@ -37,14 +43,16 @@ export function impact(base: Blueprint, steps: PromptStep[], input: Proposal, id
     const design = base.trace ? traceDesign({ ...changed, links: base.trace.map(({ id, ref }) => ({ id, ref })) }, idea, base) : changed
     if (!design || !blueprint.safeParse(design).success || designRevision(design) === designRevision(base)) return
     selected = design
+    const original = target?.rule ?? base.mvpFeatures[position]
     for (const n of affectedStages(base, design, steps)) direct.add(n)
     const linked = requirementsOf(design).filter(r => r.related?.includes(ref))
     steps.forEach((step, i) => {
       if (step.work?.uses.includes(ref) || step.work?.covers.includes(position + 1) ||
         linked.some(r => stageIds(step, design).includes(r.id))) direct.add(i + 1)
+      else if (step.result?.prompt.includes(original) || step.goal.includes(original) ||
+        step.result?.checks.some(c => c.text.includes(original) || c.link?.expected.includes(original))) review.add(i + 1)
     })
   }
-  const review = new Set<number>()
   const revision = designRevision(selected)
   const prompts = plan.map((step, i): PromptStep => {
     const n = i + 1
