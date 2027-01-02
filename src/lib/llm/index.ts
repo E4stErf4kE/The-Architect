@@ -89,14 +89,16 @@ export type Blueprint = z.infer<typeof blueprint>
 export const blueprintCounts = ['Auto', 1, 2, 3, 4, 5] as const
 export type BlueprintCount = typeof blueprintCounts[number]
 
-export function proposalsFor(count: BlueprintCount) {
+export function proposalList<T extends z.ZodType>(count: BlueprintCount, card: T) {
   const [min, max] = count === 'Auto' ? [3, 5] : [count, count]
-  return z.object({
-    blueprints: z.preprocess(
-      items => Array.isArray(items) ? items.slice(0, max) : items,
-      z.array(blueprint).min(min).max(max),
-    ),
-  })
+  return z.preprocess(
+    items => Array.isArray(items) ? items.slice(0, max) : items,
+    z.array(card).min(min).max(max),
+  )
+}
+
+export function proposalsFor(count: BlueprintCount) {
+  return z.object({ blueprints: proposalList(count, blueprint) })
 }
 
 export const critique = z.object({

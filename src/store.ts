@@ -4,9 +4,11 @@ import type { Blueprint, BlueprintCount } from './lib/llm'
 import type { Plan } from './lib/llm/chatgpt'
 import type { DiscussionMessage } from './features/discuss/review'
 import type { PromptStep } from './features/prompts/format'
+import type { Clarification } from './features/blueprint/clarification'
 
 export type Project = {
   idea: string
+  clarification?: Clarification
   level: string
   targetSkills: string
   blueprintCount: BlueprintCount
@@ -31,7 +33,9 @@ type State = Project & {
 }
 
 export const downstream = { projectId: undefined, selected: undefined, messages: [], prompts: [] }
-export const blankProject = { idea: '', level: '', targetSkills: '', blueprintCount: 'Auto' as const, options: [], ...downstream }
+export const blankProject = {
+  idea: '', clarification: undefined, level: '', targetSkills: '', blueprintCount: 'Auto' as const, options: [], ...downstream,
+}
 export const useProject = create<State>(() => ({
   step: 0, url: defaultUrl, key: '', model: '', ...blankProject, busy: '', error: '', storageError: '',
 }))

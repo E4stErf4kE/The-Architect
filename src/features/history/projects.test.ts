@@ -5,6 +5,7 @@ import { decide, type Review } from '../discuss/review'
 import { replaceFlowchart } from '../blueprint/repairFlowchart'
 import { toggleCheck } from '../prompts/generate'
 import { openProject, restoreWorkspace, watchProjects } from './projects'
+import type { Clarification } from '../blueprint/clarification'
 
 vi.mock('../../lib/db', () => ({
   drafts: { get: vi.fn(), put: vi.fn(async () => undefined) },
@@ -175,4 +176,45 @@ it('saves a ChatGPT draft and project without account or connection details', ()
   update(project)
   expect(saveProject).toHaveBeenCalledOnce()
   expect(vi.mocked(saveProject).mock.calls[0][0]).not.toHaveProperty('chatgpt')
+})
+
+const clarification: Clarification = {
+  questions: [{ id: 'users', text: 'Who uses it?', type: 'text', essential: true, delegable: false }],
+  answers: [{ id: 'users', kind: 'custom', value: '' }],
+}
+
+it('autosaves unfinished answers, restores without inference and clears them on a fresh draft', async () => {
+  vi.stubGlobal('fetch', vi.fn())
+  update({ idea: 'Desktop notes', clarification })
+  const draft = structuredClone(vi.mocked(drafts.put).mock.calls[0][0])
+  expect(draft).toEqual({ id: 'current', idea: 'Desktop notes', clarification })
+  vi.mocked(drafts.get).mockResolvedValueOnce(draft)
+  expect(await restoreWorkspace()).toMatchObject({ step: 1, clarification })
+  update({ ...blankProject })
+  expect(drafts.put).toHaveBeenLastCalledWith({ id: 'current', idea: '' })
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it('restores only the brief from invalid clarification drafts and rejects unfinished history', async () => {
+  vi.mocked(drafts.get).mockResolvedValueOnce({ id: 'current', idea: 'Notes',
+    clarification: { ...clarification, answers: [{ id: 'users', kind: 'delegate' }] } })
+  expect(await restoreWorkspace()).toMatchObject({ idea: 'Notes', clarification: undefined,
+    storageError: expect.stringContaining('clarification') })
+  update({ ...project, clarification })
+  const saved = vi.mocked(saveProject).mock.calls[0][0]
+  vi.mocked(drafts.get).mockResolvedValueOnce({ id: 'current', idea: project.idea, projectId: saved.id })
+  vi.mocked(projects.get).mockResolvedValueOnce(saved)
+  expect(await restoreWorkspace()).toMatchObject({ step: 1, selected: undefined, storageError: expect.stringContaining('project') })
+})
+
+it('screens clarification text before a draft or project write and drops stale answers on opening old projects', () => {
+  update(project)
+  const saved = vi.mocked(saveProject).mock.calls[0][0]
+  const unsafe: Clarification = { ...clarification, answers: [{ id: 'users', kind: 'custom', value: useProject.getState().key }] }
+  update({ ...blankProject, clarification: unsafe })
+  expect(drafts.put).not.toHaveBeenCalled()
+  update({ ...project, clarification: unsafe })
+  expect(saveProject).toHaveBeenCalledOnce()
+  update(openProject(saved))
+  expect(useProject.getState().clarification).toBeUndefined()
 })
