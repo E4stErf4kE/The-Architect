@@ -33,7 +33,7 @@ The server tests use temporary directories, synthetic credentials, locally signe
 
 The Vitest suite and production build passed. In Edge, fresh light and dark browser contexts ran the production preview with synthetic credentials and mocked local 9router responses. No CSP violation events or console errors occurred. Image error handlers, `javascript:` links and malicious Mermaid labels did not execute. Prompts and checks preserved the supplied HTML as literal text, including after a reload and unlock.
 
-The browser review also checked a reflected key, both Markdown downloads, the clipboard text, console output, browser storage and restored history. The synthetic key was absent from these outputs.
+The browser review also checked a reflected key, the Markdown downloads, the clipboard text, console output, browser storage and restored history. The synthetic key was absent from these outputs.
 
 Run `npm test`, `npm audit` and `npm run build`, then start `npm start`. To repeat the browser checks with Playwright CLI installed, run the following in a second terminal.
 
@@ -57,7 +57,7 @@ git log --all --format=%B | gitleaks stdin --redact=100
 ## Limitations
 
 - **XSS or a malicious browser extension can still read the API key while it is unlocked.** Lock or reload when finished. Revoke a suspected exposed key in 9router. Deleting the local copy does not revoke it.
-- Project text and downloads are unencrypted. The checks target the current key and cannot recognize every encoding, partial secret or unrelated credential. Keep secrets out of prompts, notes and messages. Review generated instructions before giving them to a coding agent.
-- The reviewer keeps generated blueprint text in user data. Both Markdown files include project text. Fences protect Markdown formatting, but a coding agent can still follow misleading instructions inside them. Review the design, planned interfaces, prompts and checks before use. Local warnings recognize only some wording and command patterns.
+- Project text and downloads are unencrypted. Copies and downloads check the current key and common credential patterns including authorization headers, private keys and secret assignments. They may block example strings and miss unfamiliar, encoded or partial secrets. These additional patterns apply at export time. They do not sanitize project storage or provider requests. Keep secrets out of prompts, notes and messages. Review generated instructions before giving them to a coding agent.
+- The reviewer keeps generated blueprint text in user data. All three Markdown files include project text. The design label is a comparison aid, never a signature. Fences protect Markdown formatting, but a coding agent can still follow misleading instructions inside them. Review the design, planned interfaces, prompts and checks before use. Local warnings recognize only some wording and command patterns.
 - The policy permits inline styles, data images and loopback connections on any port. It cannot authenticate the local service. Use a trusted 9router instance and review its own logging and forwarding settings. The browser tests did not use a live provider.
 - Dependency advisories and secret scanners can miss issues. The history scan above covers commits reachable from local refs. It cannot check other clones, remote-only refs or external logs.
