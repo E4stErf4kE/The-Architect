@@ -59,7 +59,11 @@ Choose **9router** in Settings. Keep `http://localhost:20128/v1` as the base URL
 1. **Settings** — You can return here to change the provider or model. Click **Save & continue** to use your selection for subsequent requests.
 2. **Idea** — Enter `Aplikasi POS`, set **Blueprints** to **2** and click **Generate blueprints**. Compare the two cards. Click **Show more** for details, then **Choose** on the design you want.
 3. **Discuss** — Read the initial review. Try asking “What happens if two cashiers sell the last item at the same time?” Click **Send**. If the reviewer proposes changes, choose **Apply** or **Reject**. Click **Finalize** when you’re satisfied.
-4. **Prompts** — Wait for **All prompts ready**. Compare the steps with your approved blueprint. There should be no deployment step. Download **AGENTS.md** for the new project’s root and **PROMPTS.md** for the full plan. Use **Copy** to give your agent just the first prompt. After it finishes, run the checks under **How to check** and tick them off before continuing.
+4. **Prompts** — Wait for **All prompts ready**. Review the steps against your approved blueprint. There should be no deployment step. Download **AGENTS.md** for the new project’s root and **PROMPTS.md** for the full plan. Use **Copy** to give your agent just the first prompt. After it finishes, run the checks under **How to check** and tick them off before continuing.
+
+Both files include the approved approach, tools and reasons, MVP, data model and any deferred features. AGENTS.md adds working rules for the coding agent. PROMPTS.md includes the diagram as text, step goals, review notes and checklist progress. Both files are generated locally.
+
+A **Planned interface** names something later steps should reuse, such as a file, route or configuration key. If one step defines `POST /notes`, check that later steps use that same route. The approved blueprint takes priority over the planner’s suggestions.
 
 For example, if you chose offline checkout, disconnect the test device, record a sale and reopen the app. Verify that the sale appears exactly once. If the project has a production build or desktop package, run the documented command and try the result locally. The checkboxes record your progress. The Architect never runs generated commands.
 
@@ -69,7 +73,7 @@ For example, if you chose offline checkout, disconnect the test device, record a
 - If **Load models** works but **Test connection** fails, check the 9router key and the provider connection. Listing models can succeed even when chat requests fail.
 - If you see **Generation paused**, click **Resume**. The app skips completed prompts and retries missing ones. You can also pause with **Cancel** and resume later.
 - If a prompt arrives without usable checks, the app saves it and continues. Click **Generate checks** under that prompt to request just the checklist. You can copy or download the prompt without checks.
-- A warning under a prompt flags some possible deployment commands in the prompt or checks. Review every step before using it. The warning runs locally and never pauses generation or blocks downloads. **Regenerate** replaces one prompt and resets its checks on success.
+- **Review before use** flags possible issues such as a stack change, a deferred feature, a missing interface or vague checks. The app also warns about some deployment instructions. These local checks can miss problems or flag valid wording. They never request another answer, pause generation or block copying or downloads. **Regenerate** replaces one prompt and resets its checks on success.
 
 ## Screenshots
 

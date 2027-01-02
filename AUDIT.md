@@ -1,6 +1,8 @@
 # The Architect repository audit
 
 > **Follow-up to H1** — The project now explicitly supports both direct 9router and ChatGPT via the loopback Node.js server. The [repository instructions](AGENTS.md) reflect that decision. The findings and evidence below describe the audited revision.
+>
+> **Follow-up to I1** — Later changes added shared interface hints, project-specific downloads and [local prompt review](src/features/prompts/quality.ts). See [the current workflow](ARCHITECTURE.md#how-design-decisions-reach-the-coding-agent) for the limits of these checks. Human review remains necessary.
 
 1 January 2027 · Windows · Node 26.14.0 · npm 12.2.3
 
