@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { blueprintCounts, chatJSON, proposalsFor, type BlueprintCount } from '../../lib/llm'
-import { downstream, run, update, useProject } from '../../store'
+import { lazy, useEffect, useRef, useState } from 'react'
+import { blueprintCounts } from '../../lib/llm'
+import { update, useProject } from '../../store'
 import { containsKey } from '../../lib/llm/router'
-import { blueprintMessages } from './prompt'
-import { checkFlowchart } from './repairFlowchart'
+import { editIdea as edit, generateBlueprints } from './generate'
 import { BlueprintCard } from './BlueprintCard'
 import { PlanDrawing } from './PlanDrawing'
 import { ConnectionError } from '../settings/ChatGPT'
@@ -11,15 +10,16 @@ import './idea.css'
 
 const levels = ['', 'Beginner', 'Intermediate', 'Advanced']
 const suggestions = ['UI design', 'APIs', 'SQL', 'Testing', 'DevOps']
-
-function edit(changes: { idea: string } | { level: string } | { targetSkills: string } | { blueprintCount: BlueprintCount }) {
-  update({ ...changes, options: [], ...downstream, error: '' })
-}
+const ClarificationForm = lazy(() => import('./ClarificationForm').then(module => ({ default: module.ClarificationForm })))
+const RequirementsSummary = lazy(() => import('./ClarificationForm').then(module => ({ default: module.RequirementsSummary })))
 
 export function Idea() {
-  const { idea, level, targetSkills, blueprintCount, model, chatgpt, key, options, busy, error } = useProject()
+  const { idea, level, targetSkills, blueprintCount, model, chatgpt, key, options, busy, error, clarification, selected } = useProject()
   const results = useRef<HTMLHeadingElement>(null)
+  const [editing, setEditing] = useState(false)
   const [generation, setGeneration] = useState(0)
+  const asking = clarification && !options.length && !editing
+  const returning = clarification && !options.length && editing
   const skills = targetSkills.split(',').map(skill => skill.trim()).filter(Boolean)
 
   useEffect(() => {
@@ -29,24 +29,28 @@ export function Idea() {
     }
   }, [generation, options.length])
 
+  async function submit(direct = false) {
+    if (!idea.trim() || busy) return
+    if (returning) {
+      setEditing(false)
+      return
+    }
+    if (selected && !window.confirm('Generate a new set of blueprints? This design and its progress will stay in History.')) return
+    setEditing(false)
+    await generateBlueprints(direct ? 'direct' : 'generate')
+    if (options.length && options !== useProject.getState().options) setGeneration(n => n + 1)
+  }
+
   return <>
     <div className="panel">
-      <div className="idea-editor">
+      {asking ? <ClarificationForm data={clarification} edit={() => setEditing(true)}/> : <div className="idea-editor">
         <form onSubmit={event => {
           event.preventDefault()
-          if (!idea.trim()) return
-          run('Designing blueprints…', async signal => {
-            const messages = blueprintMessages(idea, level, skills, blueprintCount)
-            const data = await chatJSON(messages, proposalsFor(blueprintCount), { signal })
-            const options = await Promise.all(data.blueprints.map(card => checkFlowchart(card, signal)))
-            signal.throwIfAborted()
-            setGeneration(value => value + 1)
-            return { options, ...downstream }
-          })
+          submit()
         }}>
           <p className="eyebrow">Step 02 / 04</p>
           <h1>What are you building?</h1>
-          <p>Describe your idea to compare up to five project blueprints.</p>
+          <p>Start with a short idea. If a choice could change the design, you’ll get a few questions first.</p>
           <div className="field-heading">
             <label htmlFor="idea">Project idea</label>
             <small id="draft-note">Autosaves in this browser</small>
@@ -103,18 +107,24 @@ export function Idea() {
             })}
           </div>
           <button className="primary w-full" disabled={!idea.trim()} aria-live="polite">
-            {busy || (options.length ? 'Regenerate blueprints' : 'Generate blueprints')}
+            {busy || (returning ? 'Back to questions' : options.length ? 'Regenerate blueprints' : 'Generate blueprints')}
           </button>
+          {error && !clarification && !options.length && <button type="button" className="secondary w-full"
+            disabled={!idea.trim()} onClick={() => submit(true)}>Skip clarification and generate</button>}
           <small className="idea-model">Model · {chatgpt?.display_name ?? model}
             <button type="button" onClick={() => update({ step: 0, error: '' })}>Change</button>
           </small>
         </form>
         <PlanDrawing/>
-      </div>
+      </div>}
       {error && <ConnectionError message={error}/>}
     </div>
     {options.length > 0 && <>
       <h2 ref={results} tabIndex={-1}>Choose a blueprint</h2>
+      {clarification && <div className="comparison-brief panel">
+        <RequirementsSummary data={clarification}/>
+        <button className="details-toggle" type="button" onClick={() => edit('answers')}>Edit answers</button>
+      </div>}
       {options.map((option, i) => <BlueprintCard key={generation + '-' + i} blueprint={option} number={i + 1}/>)}
     </>}
   </>

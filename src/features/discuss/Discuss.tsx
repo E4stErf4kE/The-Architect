@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm'
 import { generatePrompts } from '../prompts/generate'
 import { run, useProject } from '../../store'
 import { CompactBlueprint } from '../blueprint/BlueprintCard'
+import { RequirementsSummary } from '../blueprint/ClarificationForm'
 import { Changes } from './Changes'
 import { ConnectionError } from '../settings/ChatGPT'
 import { decide, review, type Review } from './review'
@@ -52,7 +53,7 @@ export const ReviewMessage = memo(function ReviewMessage({ entry, current }: { e
 })
 
 export function Discuss() {
-  const { idea, selected, messages, busy, error } = useProject()
+  const { idea, clarification, selected, messages, busy, error } = useProject()
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
@@ -70,7 +71,7 @@ export function Discuss() {
     if (!content || !selected || busy) return
     setPending(content)
     await run('Reviewing…', async signal => {
-      const result = await review(selected, [...messages, { role: 'user', content }], idea, signal)
+      const result = await review(selected, [...messages, { role: 'user', content }], idea, signal, clarification)
       setDraft('')
       return result
     })
@@ -89,6 +90,7 @@ export function Discuss() {
         generatePrompts()
       }}>Finalize</button>
     </div>
+    {clarification && <RequirementsSummary data={clarification} historical/>}
     <CompactBlueprint blueprint={selected} id="current-blueprint">
       <button className="undo" type="button" disabled={!!busy || !applied} title="Undo the last applied change"
         onClick={() => applied?.role === 'assistant' && decide(applied, 'undone')}>
@@ -109,7 +111,7 @@ export function Discuss() {
       </div>
       {error && <ConnectionError message={error}/>}
       {!messages.length && !busy && <button type="button" className="secondary retry"
-        onClick={() => run('Reviewing blueprint…', signal => review(selected, [], idea, signal))}>Retry review</button>}
+        onClick={() => run('Reviewing blueprint…', signal => review(selected, [], idea, signal, clarification))}>Retry review</button>}
       <form className="composer" onSubmit={event => { event.preventDefault(); send() }}>
         <label htmlFor="feedback" className="sr-only">Your feedback</label>
         <textarea ref={input} id="feedback" rows={2} maxLength={8000} value={pending ? '' : draft}

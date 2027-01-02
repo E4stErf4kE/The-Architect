@@ -57,6 +57,17 @@ export function architectureMarkdown(blueprint: Blueprint) {
 
 const summaryLimit = 950
 
+// Use only the current contract, including any approved edits. Keep the setup file short.
+function clarificationLines(blueprint: Blueprint) {
+  const rules = blueprint.architecture?.contracts?.filter(c =>
+    (c.kind === 'constraint' && c.name.startsWith('Answer/')) ||
+    (c.kind === 'decision' && c.name.startsWith('Assumption/'))) ?? []
+  if (!rules.length) return []
+  const lines = rules.map(c => line(c.name) + ' — ' + line(c.rule))
+  return lines.join('\n').length <= 600 ? lines :
+    ['Read the complete Answer/ constraints and Assumption/ decisions in ARCHITECTURE.md before starting.']
+}
+
 function brief(blueprint: Blueprint) {
   const fields = projectFields(blueprint)
   if (fields.length <= summaryLimit) return fields
@@ -72,7 +83,7 @@ export function agentsMarkdown(blueprint: Blueprint) {
   const focus = blueprint.architecture?.contracts?.filter(c =>
     ['module', 'config', 'security', 'convention', 'test'].includes(c.kind))
     .map(c => c.kind + ' · ' + line(c.name) + ' — ' + line(c.rule)) ?? []
-  const summary = [brief(blueprint), ...focus.filter(value => value.length <= 240).slice(0, 3)]
+  const summary = [brief(blueprint), ...clarificationLines(blueprint), ...focus.filter(value => value.length <= 240).slice(0, 3)]
   return `# Project instructions
 
 **Build locally. Design for portability. Deploy when ready.**
@@ -130,6 +141,7 @@ export function copyText(prompts: PromptStep[], index: number, blueprint: Bluepr
     dataNotice,
     'Build locally. Do not deploy. Resolve design conflicts with the user before proceeding.',
     'Purpose — ' + line(blueprint.description),
+    ...clarificationLines(blueprint),
     'Stack — ' + blueprint.techStack.map(tool => line(tool.name)).join(', '),
     'Goal — ' + line(step.goal), ...stepDetails(step, prompts, blueprint),
     ...(step.provides ? ['Planned interface — ' + line(step.provides)] : []),
@@ -150,7 +162,7 @@ export function promptsMarkdown(prompts: PromptStep[], blueprint: Blueprint) {
   const context = [
     '# Implementation prompts', '', revision(blueprint), '',
     'Read AGENTS.md and ARCHITECTURE.md. Verify prerequisites locally before each step. Checkmarks record manual progress only.', '',
-    '## Approved architecture', '', dataNotice, '', fenced(brief(blueprint)), '', ...diagram(blueprint),
+    '## Approved architecture', '', dataNotice, '', fenced([brief(blueprint), ...clarificationLines(blueprint)].join('\n')), '', ...diagram(blueprint),
   ]
   const steps = prompts.map((step, index) => {
     const { title, goal, provides, result } = step

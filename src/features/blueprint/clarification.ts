@@ -84,6 +84,14 @@ export function validConflicts(data: Clarification, idea: string) {
     rows.some(row => row.id === c.id && row.answer !== undefined))
 }
 
+// The selected design already carries every effective rule. Mark outdated idea text
+// without replaying the questionnaire or reinstating answers changed in Discuss.
+export function briefContext(idea: string, data?: Clarification) {
+  return { idea, superseded: data?.conflicts?.length ? data.conflicts.map(c => c.original) : undefined }
+}
+
+export const clarificationRules = 'Ignore superseded idea excerpts. Answer/ rules record clarified constraints. Assumption/ rules record delegated choices. Follow the current approved version and flag gaps or conflicts for review.'
+
 export function initialResponse(count: BlueprintCount) {
   return z.union([z.strictObject({ questions }), proposalsFor(count).strict()])
 }

@@ -13,7 +13,7 @@ function FeatureList({ title, items }: { title: string, items: string[] }) {
 }
 
 export function BlueprintCard({ blueprint, number }: { blueprint: Blueprint, number: number }) {
-  const { idea, selected, messages } = useProject()
+  const { idea, clarification, selected, messages } = useProject()
   const original = messages.find(entry => entry.role === 'assistant')?.base ?? selected
   const current = original === blueprint
   const resume = current && messages.length > 0
@@ -23,7 +23,7 @@ export function BlueprintCard({ blueprint, number }: { blueprint: Blueprint, num
     update({ step: 2, error: '', ...(!current && { ...downstream, projectId: crypto.randomUUID(), selected: blueprint }) })
     window.scrollTo(0, 0)
     if (resume) return
-    run('Reviewing blueprint…', signal => review(blueprint, [], idea, signal))
+    run('Reviewing blueprint…', signal => review(blueprint, [], idea, signal, clarification))
   }
 
   return <CompactBlueprint blueprint={blueprint} id={id}>
@@ -35,6 +35,7 @@ export function BlueprintCard({ blueprint, number }: { blueprint: Blueprint, num
 
 export function CompactBlueprint({ blueprint, id, children }: { blueprint: Blueprint, id: string, children: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const assumptions = blueprint.architecture?.contracts?.filter(c => c.name.startsWith('Assumption/'))
 
   return <article className="blueprint panel" aria-labelledby={id}>
     <div className="blueprint-summary">
@@ -42,6 +43,7 @@ export function CompactBlueprint({ blueprint, id, children }: { blueprint: Bluep
         <h3 id={id}>{blueprint.name}</h3>
         <p className={open ? undefined : 'line-clamp-2'}>{blueprint.description}</p>
         <p className="angle"><strong>Angle</strong> {blueprint.angle}</p>
+        {assumptions?.map(c => <p className="angle" key={c.kind + c.name}><strong>AI assumption</strong> {c.rule}</p>)}
       </div>
       <div className="blueprint-comparison">
         <div className="blueprint-meta">

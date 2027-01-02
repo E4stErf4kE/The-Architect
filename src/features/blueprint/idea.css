@@ -42,6 +42,37 @@
 .idea-model button { margin-left: 10px; color: var(--link); font-weight: 600 }
 .idea-model button:hover { text-decoration: underline }
 .idea-page h2 { outline: none; scroll-margin-top: 20px }
+.clarification { max-width: 810px; margin: auto; padding: clamp(20px, 4vw, 42px) }
+.clarification h1 { margin: 0; scroll-margin-top: 18px; outline: none }
+.clarification .field-heading { margin: 6px 0 18px; flex-wrap: wrap }
+.clarification p, .requirements p { max-width: none; font-size: 15px }
+.source-idea {
+  white-space: pre-wrap; padding: 12px 16px; margin-bottom: 12px; background: var(--bg);
+  border-left: 3px solid var(--accent); max-height: 10rem; overflow: auto; color: var(--text);
+}
+.question { min-width: 0; padding-bottom: 22px; margin-block: 22px; border-bottom: 1px solid var(--border) }
+.question legend { font-size: 18px; font-weight: 600; max-width: 100% }
+.question legend span { color: var(--link) }
+.question legend small { margin-left: 5px }
+.question p { margin-top: 5px }
+.question textarea { margin-top: 12px }
+.answer-options, .clarification-actions, .comparison-brief { display: flex; gap: 10px; flex-wrap: wrap }
+.answer-options:not(:empty) { margin-top: 12px }
+.answer-options label {
+  display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0; font-weight: 500;
+  padding: 10px 14px; border: 1px solid var(--control-line); border-radius: 9px;
+}
+.answer-options label:has(:checked) { background: var(--highlight); border-color: var(--accent); color: var(--link) }
+.answer-options input { width: 16px; height: 16px; flex: none; accent-color: var(--accent) }
+.clarification .suggestions button { padding: 7px 12px }
+.clarification-actions { margin: 12px 0 }
+.clarification-actions button { margin: 0; flex: auto }
+.comparison-brief { align-items: start; padding: 14px 22px; margin-top: 12px; justify-content: space-between }
+.requirements { flex: 1 1 300px; min-width: 0; font-size: 15px }
+.requirements p { margin-block: 8px; padding: 12px; background: var(--highlight); color: var(--text); border-radius: 8px }
+.requirements summary { cursor: pointer; color: var(--link); font-weight: 600; padding-block: 9px }
+.requirements dt { color: var(--muted); margin-top: 8px }
+.requirements dd { white-space: pre-wrap }
 .blueprint { display: block; margin-top: 14px; padding: 20px 24px; font-size: 15px }
 .blueprint-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(310px, 34%); gap: 24px }
 .blueprint-comparison { display: grid; align-content: center; gap: 12px; padding-left: 22px; border-left: 1px solid var(--border) }

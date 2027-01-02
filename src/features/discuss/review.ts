@@ -3,6 +3,7 @@ import { architectureRules } from '../../lib/llm/architecture'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { run, update, useProject } from '../../store'
 import { FLOWCHART_RULES } from '../blueprint/prompt'
+import { briefContext, clarificationRules, type Clarification } from '../blueprint/clarification'
 import { checkFlowchart } from '../blueprint/repairFlowchart'
 
 type Decision = 'applied' | 'rejected' | 'undone'
@@ -22,11 +23,12 @@ Use exactly one verdict: "agree", "caution" or "alternative". Keep impact under 
 For a change, replace null with a complete object matching the supplied blueprint, including every field.
 Review exact names, boundaries, verification and missing decisions across steps. Preserve existing contracts unless explicitly proposing a change. Move resolved questions into the appropriate blueprint fields.
 ${architectureRules}
+${clarificationRules}
 ${FLOWCHART_RULES}
 
 ${LOCAL_SCOPE}`
 
-export async function review(base: Blueprint, history: DiscussionMessage[], idea: string, signal?: AbortSignal) {
+export async function review(base: Blueprint, history: DiscussionMessage[], idea: string, signal?: AbortSignal, session?: Clarification) {
   const messages: Message[] = [{ role: 'system', content: reviewerPrompt }]
   const last = history.at(-1)
   const feedback = last?.role === 'user' ? last.content : undefined
@@ -39,7 +41,7 @@ export async function review(base: Blueprint, history: DiscussionMessage[], idea
     messages.push({ role: 'assistant', content: entry.reply + (entry.proposal ? '\n[Proposal ' + status + ']' : '') })
   }
   // Keep the full approved design with the latest turn even when correction trims older messages.
-  messages.push({ role: 'user', content: JSON.stringify({ idea, blueprint: base, feedback }) })
+  messages.push({ role: 'user', content: JSON.stringify({ ...briefContext(idea, session), blueprint: base, feedback }) })
   const result = await chatJSON(messages, critique, { historyLimit: 10, signal })
   const response: Review = { role: 'assistant', base, ...result }
   if (JSON.stringify(response.proposal) === JSON.stringify(base)) response.proposal = null

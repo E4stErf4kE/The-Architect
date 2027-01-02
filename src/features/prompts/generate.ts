@@ -1,6 +1,7 @@
 import { blueprint as blueprintSchema, chat, chatJSON, RouterError, type Blueprint } from '../../lib/llm'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
+import { briefContext, clarificationRules } from '../blueprint/clarification'
 import { setupContext } from './downloads'
 import {
   currentPlan, designRevision, maxSteps, parseChecks, parseStep, planFor, plannedStep, type PlannedStep, type PromptStep,
@@ -13,6 +14,7 @@ Number steps and MVP features from 1 in array order. dependsOn lists earlier pre
 Assign each shared interface one owner. Only when needed, put exact names, paths or signatures in provides (one line, max 180 characters). Reuse them in dependent steps. Never decide open questions or replace approved names. Flag unresolved design choices for Discuss. Delegate minor details and require later steps to inspect and reuse them.
 Use the approved blueprint over any conflicting details in the idea. Preserve its stack, flows, platforms and MVP. Check explicit requirements and flag gaps. Keep optional features out. Include relevant setup and tests. In the final goal, verify the documented setup from scratch, local use, applicable builds or packaging, assumptions and known production limitations.
 
+${clarificationRules}
 ${LOCAL_SCOPE}`
 
 const manualChecks = `Give one distinct local action and observable expected result per line. Test behavior and relevant failures. Separate human observations from automated tests. Where relevant vary configuration, check for hardcoded paths or secrets without revealing them, migrate an empty test database or verify README steps from scratch.`
@@ -25,11 +27,13 @@ State the deliverable, actions, referenced rules and prerequisite deliverables. 
 Step 1 includes the approved design in AGENTS.md and any accompanying blueprint fields. Require setup and creation of that file if missing, retaining its decisions and rules. The final step requires a README covering architecture, tradeoffs, reproducible setup, local verification and limitations. A single step has both duties.
 ${manualChecks}
 
+${clarificationRules}
 ${LOCAL_SCOPE}`
 
 const checksWriter = `Return only 3 to 7 manual checks for the supplied implementation prompt. Use the language of the blueprint description. The approved blueprint takes precedence over the supplied step and prompt. Do not rewrite the prompt or include a heading.
 ${manualChecks}
 
+${clarificationRules}
 ${LOCAL_SCOPE}`
 
 function stillCurrent(selected: Blueprint, controller: AbortController) {
@@ -54,7 +58,7 @@ function message(error: unknown) {
 }
 
 export async function generateChecks(index: number) {
-  const { busy, selected, prompts, idea } = useProject.getState()
+  const { busy, selected, prompts, idea, clarification } = useProject.getState()
   const step = prompts[index]
   const result = step?.result
   if (busy || !selected || !result || result.checks.length) return
@@ -72,7 +76,7 @@ export async function generateChecks(index: number) {
     const answer = await chat([
       { role: 'system', content: checksWriter },
       { role: 'user', content: JSON.stringify({
-        idea, blueprint: blueprintSchema.parse(selected), dependencies,
+        ...briefContext(idea, clarification), blueprint: blueprintSchema.parse(selected), dependencies,
         step: plannedStep.parse(step), prompt: result.prompt,
       }) },
     ], { signal })
@@ -99,7 +103,7 @@ function writerPlan(steps: PlannedStep[], index: number) {
 }
 
 export async function generatePrompts(only?: number) {
-  const { busy, selected, idea, prompts } = useProject.getState()
+  const { busy, selected, idea, clarification, prompts } = useProject.getState()
   if (busy || !selected || (only !== undefined && !prompts[only])) return
   const controller = new AbortController()
   const { signal } = controller
@@ -107,13 +111,14 @@ export async function generatePrompts(only?: number) {
   try {
     const blueprint = blueprintSchema.parse(selected)
     if (!currentPlan(prompts, blueprint)) throw new RouterError('Plan conflicts with this design. Return to Discuss.')
-    // Keep past answers and review chatter out of the model's context.
+    const context = briefContext(idea, clarification)
+    // Keep prior prompt bodies and review chatter out of the model's context.
     let steps = prompts.map(step => plannedStep.parse(step))
     if (!steps.length) {
       const result = await chatJSON([
         { role: 'system', content: planner },
         { role: 'user', content: JSON.stringify({
-          idea, blueprint,
+          ...context, blueprint,
         }) },
       ], planFor(blueprint), {
         signal, invalidResponse: 'The model returned an invalid response. Retry planning with complete deliverables, earlier dependencies, approved names and coverage of every MVP feature.',
@@ -133,7 +138,7 @@ export async function generatePrompts(only?: number) {
         answer = await chat([
           { role: 'system', content: writer },
           { role: 'user', content: JSON.stringify({
-            idea, plan: writerPlan(steps, index), stepNumber: index + 1,
+            ...context, plan: writerPlan(steps, index), stepNumber: index + 1,
             ...(index === 0 ? setupContext(blueprint) : { blueprint }),
           }) },
         ], { signal })
