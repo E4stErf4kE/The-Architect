@@ -1,9 +1,11 @@
 import type { Blueprint } from '../../lib/llm'
 import { designRows } from '../../lib/llm/architecture'
-import { containsKey } from '../../lib/llm/router'
+import { requirementsOf } from '../../lib/llm/requirements'
+import { canExport, line, literal } from './exportSafety'
 import { PROJECT_RULES } from '../../lib/llm/scope'
-import { update, useProject } from '../../store'
-import { currentPlan, designRevision, type PromptStep } from './format'
+export { canExport } from './exportSafety'
+import { checkKinds, coverage, outcomes } from './coverage'
+import { checkId, currentPlan, designRevision, stageIds, type PromptStep } from './format'
 import { deploymentNote, reviewPrompt } from './quality'
 
 // Treat diagrams, project fields and prompt bodies as literal text even if they contain Markdown.
@@ -11,10 +13,6 @@ function fenced(text: string) {
   const longest = (text.match(/`+/g) ?? []).reduce((size, run) => Math.max(size, run.length), 2)
   const fence = '`'.repeat(longest + 1)
   return [fence + 'text', text, fence].join('\n')
-}
-
-function line(text: string) {
-  return text.replace(/[\r\n\u2028\u2029]+/g, ' ')
 }
 
 function projectFields({ name, description, angle, techStack, mvpFeatures, dataModel, optionalFeatures }: Blueprint) {
@@ -40,10 +38,20 @@ function diagram(blueprint: Blueprint) {
 
 export function architectureMarkdown(blueprint: Blueprint) {
   const rows = Object.entries(designRows(blueprint.architecture))
+  const requirements = requirementsOf(blueprint).map(r => [
+    r.id, 'v' + r.version, r.scope, r.category, r.origin, r.ref, line(r.text),
+    ...(r.related?.length ? ['Related rules — ' + r.related.map(line).join(', ')] : []),
+  ].join(' · '))
   return [
     '# Approved architecture', '', revision(blueprint), '',
     'This is the approved plan. Inspect the repository to determine implementation and verification status.',
     dataNotice, '', fenced(projectFields(blueprint)), '',
+    ...(blueprint.trace ? [
+      '## Requirement register', '',
+      'Required items belong to this design. Leave optional ideas outside the MVP and resolve open questions before relying on them.',
+      'Brief links indicate source wording. Review the design for omissions. See PROMPTS.md for stage and check mappings.', '',
+      fenced(requirements.join('\n')), '',
+    ] : ['Requirement mappings unavailable for this older design. Review scope manually.', '']),
     ...rows.flatMap(([title, items]) => items.length ? [
       '## ' + title, '', fenced(items.map(item => '- ' + line(item)).join('\n')), '',
     ] : []),
@@ -56,6 +64,17 @@ export function architectureMarkdown(blueprint: Blueprint) {
 }
 
 const summaryLimit = 950
+
+function traceInstructions(blueprint: Blueprint) {
+  if (!blueprint.trace) return ''
+  return `
+## Requirement tracking
+
+Preserve the approved IDs in ARCHITECTURE.md and respect the stage assignments in PROMPTS.md. Keep cross-cutting constraints in force. Resolve conflicts with the user before changing scope.
+For each stage, report the design revision, step number, requirement IDs, completed and incomplete work, blockers and deviations. Cite check IDs, commands, expected and observed outcomes and evidence. Separate unrun checks from actual results. A mapping alone proves no implementation.
+Required IDs — ${requirementsOf(blueprint).filter(r => r.scope === 'Required').map(r => r.id).join(', ')}
+`
+}
 
 // Use only the current contract, including any approved edits. Keep the setup file short.
 function clarificationLines(blueprint: Blueprint) {
@@ -94,6 +113,7 @@ ${revision(blueprint)}. Read ARCHITECTURE.md for the complete design and PROMPTS
 ${dataNotice}
 
 ${fenced(summary.join('\n'))}
+${traceInstructions(blueprint)}
 
 ## Working rules
 
@@ -118,6 +138,7 @@ function stepDetails(step: PromptStep, prompts: PromptStep[], blueprint: Bluepri
   const contracts = blueprint.architecture?.contracts ?? []
   return [
     'Deliverable — ' + line(work.deliverable),
+    ...(blueprint.trace ? ['Assigned requirements — ' + (stageIds(step, blueprint).join(', ') || 'Supporting stage')] : []),
     ...work.dependsOn.map(n => {
       const earlier = prompts[n - 1]
       return 'Requires step ' + n + ' — ' + line(earlier.work!.deliverable) +
@@ -147,28 +168,44 @@ export function copyText(prompts: PromptStep[], index: number, blueprint: Bluepr
     ...(step.provides ? ['Planned interface — ' + line(step.provides)] : []),
     ...(deploy ? [deploymentNote] : []),
     ...(notes.length ? ['Review before use — ' + notes.join(' ')] : []),
+    ...(step.result.receipt ? [
+      'Report incomplete requirements, blockers, deviations and observed evidence by ID.',
+      ...step.result.checks.map((check, i) => checkId(index + 1, step.result!, i) + ' · ' +
+        (check.link?.requirements.join(', ') || 'Unmapped') + ' — ' + line(check.text) +
+        (check.link ? ' Expected — ' + line(check.link.expected) : '')),
+    ] : []),
     '', step.result.prompt,
   ].join('\n')
-}
-
-// Outside the fenced prompts, keep untrusted labels and checks literal in Markdown.
-function literal(text: string) {
-  return line(text).replace(/[\\`*_{}[\]()<>#+!|~&]/g, '\\$&')
 }
 
 export function promptsMarkdown(prompts: PromptStep[], blueprint: Blueprint) {
   if (!prompts.length) throw new Error('Finish all prompts before exporting.')
   if (!currentPlan(prompts, blueprint)) throw new Error('These steps belong to a different design.')
+  const map = coverage(blueprint, prompts)
   const context = [
     '# Implementation prompts', '', revision(blueprint), '',
     'Read AGENTS.md and ARCHITECTURE.md. Verify prerequisites locally before each step. Checkmarks record manual progress only.', '',
     '## Approved architecture', '', dataNotice, '', fenced([brief(blueprint), ...clarificationLines(blueprint)].join('\n')), '', ...diagram(blueprint),
+    ...(map ? [
+      '## Requirement mappings', '',
+      'Planning ' + map.planned + '/' + map.total + ' · Check mapping ' + map.checked + '/' + map.total +
+        ' · ' + map.unresolved + ' unresolved. Counts cover required items only.',
+      'These links describe scope. Verified means the user confirmed every linked outcome. No independent test execution is implied.', '',
+      fenced(map.rows.map(r => [r.id, 'v' + r.version, r.status,
+        ...(r.scope === 'Required' ? ['Steps ' + (r.stages.join(', ') || 'missing'),
+          'Checks ' + (r.checks.map(c => c.id).join(', ') || 'missing')] : [])].join(' · ')).join('\n')), '',
+    ] : ['Requirement mappings unavailable for this older design.', '']),
   ]
   const steps = prompts.map((step, index) => {
     const { title, goal, provides, result } = step
     if (!result) throw new Error('Finish all prompts before exporting.')
     const { deploy, notes } = reviewPrompt(step, index, prompts.length, blueprint)
-    const checks = result.checks.map(({ text, done }) => '- [' + (done ? 'x' : ' ') + '] ' + literal(text))
+    const checks = result.checks.map(({ text, done, link, outcome }, i) =>
+      '- [' + (done ? 'x' : ' ') + '] ' + literal(text) +
+      (link ? ' Expected — ' + literal(link.expected) : '') +
+      (result.receipt ? ' · ' + checkId(index + 1, result, i) + ' · ' +
+        (link ? checkKinds[link.kind] : 'Manual') + ' · ' + (link?.requirements.join(', ') || 'Unmapped') : '') +
+      (outcome ? ' · User statement — ' + outcomes[outcome] : ''))
     return [
       '## ' + (index + 1) + '. ' + literal(title), '',
       '**Goal** — ' + literal(goal), '',
@@ -181,25 +218,6 @@ export function promptsMarkdown(prompts: PromptStep[], blueprint: Blueprint) {
     ].join('\n')
   })
   return [...context, ...steps].join('\n')
-}
-
-// Block common credential forms even in restored text or when a different provider is selected.
-// This is an extra safeguard. No pattern can identify arbitrary secret values in prose.
-const credential = /\b(?:sk-(?:proj-)?[\w-]{16,}|gh[pousr]_[\w-]{20,}|github_pat_[\w-]{20,}|AKIA[A-Z0-9]{16}|eyJ[\w-]+\.[\w-]+\.[\w-]+)\b|-----BEGIN [\w ]*PRIVATE KEY-----|:\/\/[^/\s:@]+:[^/\s@]+@|\b(?:Bearer(?!\s+authentication\b)|Authorization:\s*Basic)\s+[\w.+/-]{12,}/i
-const assigned = /\b(?:[\w-]{1,64}[_-])?(?:api[_ -]?key|(?:access[_ -]?|refresh[_ -]?)?token|(?:client[_ -]?)?secret|pass(?:word|phrase)|passwd)["']?\s*[:=]\s*["']?(?!string\b|process\.env\.|os\.getenv|example\b|placeholder\b|redacted\b|your[_-])[a-z0-9][^\s"',;]{3,}/i
-
-export function canExport(text: string) {
-  const { key } = useProject.getState()
-  const raw = text.replace(/\\([\\`*_{}[\]()<>#+!|~&])/g, '$1')
-  if (containsKey(text, key) || containsKey(text, literal(key)) || containsKey(raw, key)) {
-    update({ error: 'Cannot export text containing your 9router API key.' })
-    return false
-  }
-  if (credential.test(raw) || assigned.test(raw)) {
-    update({ error: 'Cannot export a possible credential. Replace secret values with placeholders in the project or regenerate the affected step.' })
-    return false
-  }
-  return true
 }
 
 export function download(filename: 'AGENTS.md' | 'ARCHITECTURE.md' | 'PROMPTS.md', text: string) {

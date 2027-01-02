@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import { RouterError, type Blueprint } from '../../lib/llm'
 import { run, useProject } from '../../store'
 import { ThemeContext } from '../../theme'
-import { canExport } from '../prompts/downloads'
+import { canExport } from '../prompts/exportSafety'
 import { errorMessage, repairFlowchart, replaceFlowchart } from './repairFlowchart'
 import type { flowchartImage } from './renderFlowchart'
 

@@ -115,7 +115,10 @@ async page => {
     await tab.getByRole('alert').getByText(/401/).waitFor()
     await button(/^Retry with answers/).click()
     await tab.getByText('Check this change').waitFor()
-    await tab.getByText(/Use laptop browsers/).waitFor()
+    await tab.locator('.blueprint .angle').getByText(/AI assumption/).waitFor()
+    await tab.locator('.blueprint').locator('p.angle').filter({ hasText: 'Use laptop browsers' }).waitFor()
+    await tab.locator('.candidate-requirements summary').click()
+    await tab.locator('.candidate-requirements').getByText(/REQ-005.*Use laptop browsers/).waitFor()
     check(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Mobile comparison overflow')
     check(calls[3].requirements[2].answer === false && calls[3].requirements[1].answer.join() === 'Owners,Members',
       'Lost boolean or multiple choice')

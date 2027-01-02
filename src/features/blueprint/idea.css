@@ -93,6 +93,9 @@
 .difficulty .filled { background: light-dark(#e95b20, var(--accent)) }
 .blueprint h3 { font-size: 22px; font-weight: 650; line-height: 1.25; letter-spacing: -.025em; margin-bottom: 6px }
 .blueprint p { max-width: none }
+.candidate-requirements { margin-top: 14px; font-size: 14px }
+.candidate-requirements summary { color: var(--link); cursor: pointer; font-weight: 600 }
+.candidate-requirements p { margin-top: 8px }
 .blueprint .angle { border-left: 3px solid light-dark(#ed8045, var(--accent)); padding-left: 10px; margin-top: 10px; color: light-dark(#283c54, var(--text)); font-size: 14px }
 .angle strong { margin-right: 6px }
 .blueprint-body {

@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Settings } from './features/settings/Settings'
 import { Idea } from './features/blueprint/Idea'
-import { Prompts } from './features/prompts/Prompts'
 import { History } from './features/history/History'
 import { connected, lock, update, useProject } from './store'
 import { Usage } from './features/settings/ChatGPT'
@@ -9,6 +8,7 @@ import { ThemeContext, useTheme } from './theme'
 
 const steps = ['Settings', 'Idea', 'Discuss', 'Prompts']
 const Discuss = lazy(() => import('./features/discuss/Discuss').then(module => ({ default: module.Discuss })))
+const Prompts = lazy(() => import('./features/prompts/Prompts').then(module => ({ default: module.Prompts })))
 const layouts = ['panel', 'idea-page', 'discuss-page', 'prompts-page']
 
 export function App() {

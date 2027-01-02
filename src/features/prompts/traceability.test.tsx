@@ -1,4 +1,7 @@
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
+import { agentsMarkdown, architectureMarkdown, copyText, promptsMarkdown } from './downloads'
+import { RequirementMap } from './RequirementMap'
 import type { Blueprint } from '../../lib/llm'
 import { requirementsOf, traceDesign, unlinkedBrief, validTrace } from '../../lib/llm/requirements'
 import { update, useProject } from '../../store'
@@ -215,4 +218,46 @@ it('archives a plan under its own blueprint on Apply and Undo and never reuses a
   expect(isSavedProject(snapshot())).toBe(true)
   const next = await review(state().selected!, state().messages, idea)
   expect((next.messages.at(-1) as Review).proposal?.trace?.[2].id).toBe('REQ-008')
+})
+
+it('derives current mappings, evidence labels and missing checks consistently across UI, copy and artifacts', () => {
+  const complete = withChecks.map((step, i) => step.result ? step : {
+    ...step, result: parseStep(body(i), step, i, stageIds(step, design)),
+  })
+  update({ idea, selected: design, prompts: complete })
+  toggleCheck(1, 1)
+  recordOutcome(1, 1, 'reported')
+  const { prompts } = state()
+  const files = [agentsMarkdown(design), architectureMarkdown(design), promptsMarkdown(prompts, design), copyText(prompts, 1, design)]
+  for (const text of files) {
+    expect(text).toContain(revision)
+    expect(text).toContain('REQ-003')
+  }
+  expect(files[0]).toContain('blockers and deviations')
+  expect(files[1]).toContain('REQ-005 · v1 · Unresolved')
+  expect(files[1]).toContain('Related rules — module:notes.ts')
+  expect(files[2]).toContain('REQ-002 · v1 · Planned · Steps 3 · Checks missing')
+  expect(files[2]).toContain('Reported implemented · user')
+  for (const file of files.slice(2)) {
+    expect(file).toContain('S2-V1-C2')
+    expect(file).toContain('Other teams cannot read that note.')
+    expect(file).toContain('Assigned requirements — REQ-001, REQ-003, REQ-004')
+  }
+  const html = renderToStaticMarkup(<RequirementMap selected={design} prompts={prompts} idea={idea}/>)
+  for (const text of ['Planning 4/4', 'Check mapping 2/4', 'href="#prompt-2"', 'href="#S2-V1-C2"',
+    'Missing check', 'Import CSV', 'Reported implemented · user']) expect(html).toContain(text)
+  expect(html).not.toContain('Verified · user')
+  update({ selected: raw })
+  expect(renderToStaticMarkup(<RequirementMap selected={raw} prompts={[]} idea={idea}/>)).toContain('unavailable')
+  expect(architectureMarkdown(raw)).not.toContain('REQ-001')
+})
+
+it('contains hostile requirement and verification text and refuses stale artifacts', () => {
+  const bad = '<img src=x onerror=alert(1)>'
+  const hostile = traceDesign({ ...raw, mvpFeatures: [bad, 'Browse offline'] }, idea)!
+  update({ selected: hostile })
+  expect(renderToStaticMarkup(<RequirementMap selected={hostile} idea={idea}/>)).not.toContain('<img')
+  expect(architectureMarkdown(hostile)).toContain(bad)
+  expect(copyText(withChecks, 1, hostile)).toBe('')
+  expect(() => promptsMarkdown(withChecks, hostile)).toThrow(/different design/)
 })

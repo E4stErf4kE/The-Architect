@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { useProject } from '../../store'
 import { ConnectionError } from '../settings/ChatGPT'
 import { agentsMarkdown, architectureMarkdown, canExport, copyText, download, promptsMarkdown } from './downloads'
-import type { PromptStep } from './format'
-import { generateChecks, generatePrompts, toggleCheck } from './generate'
+import { checkId, stageIds, type Check, type PromptStep } from './format'
+import { generateChecks, generatePrompts, recordOutcome, toggleCheck } from './generate'
+import { RequirementMap, EarlierResults } from './RequirementMap'
+import { checkKinds, outcomes } from './coverage'
 import { deploymentNote, reviewPrompt } from './quality'
 import './prompts.css'
 
@@ -47,6 +49,8 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
   const count = useProject(state => state.prompts.length)
   const { deploy, notes } = useMemo(() => reviewPrompt(step, index, count, blueprint), [step, index, count, blueprint])
   const writing = generation?.index === index
+  const ids = blueprint?.trace && stageIds(step, blueprint)
+  const missing = ids?.some(id => !result?.checks.some(c => c.link?.requirements.includes(id)))
   const id = 'prompt-' + (index + 1)
   return <article className="panel prompt" aria-labelledby={id}>
     <div className="prompt-row">
@@ -59,6 +63,7 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
       </div>
     </div>
     {!result && <p>{goal}</p>}
+    {ids && <div className="trace-links">{ids.length ? ids.map(id => <b key={id}>{id}</b>) : <small>Foundation or supporting work</small>}</div>}
     {step.work && <small>Deliverable — {step.work.deliverable}
       {step.work.dependsOn.length > 0 && ' · Requires ' + step.work.dependsOn.join(', ')}</small>}
     {error && !writing && <ConnectionError message={error} previous={!!result}/>}
@@ -72,21 +77,37 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
       {step.provides && <small>Planned interface — {step.provides}</small>}
       {result.checks.length ? <fieldset className="checks">
         <legend>How to check <small>{result.checks.filter(check => check.done).length} / {result.checks.length}</small></legend>
-        {result.checks.map(({ text, done }, i) => <label key={i}>
-          <input type="checkbox" checked={done} disabled={writing} onChange={() => toggleCheck(index, i)}/>
-          <span>{text}</span>
-        </label>)}
-      </fieldset> : <div className="prompt-actions">
+        {result.receipt && <p className="trace-note">Ticks record progress. After checking, you can record the outcome for the linked requirements.</p>}
+        {result.checks.map(({ text, done, link, outcome }, i) => {
+          const id = result.receipt && checkId(index + 1, result, i)
+          return <div className="check-item" id={id} tabIndex={id ? -1 : undefined} key={id ?? i}>
+            {id && <small>{id} · {link ? checkKinds[link.kind] : 'Manual'} · {link?.requirements.join(', ') || 'Unmapped'}</small>}
+            <label>
+              <input type="checkbox" checked={done} disabled={writing} onChange={() => toggleCheck(index, i)}/>
+              <span>{text}{link && ' Expected — ' + link.expected}</span>
+            </label>
+            {done && !!link?.requirements.length && <select aria-label={'Outcome for ' + id}
+              value={outcome ?? ''} disabled={writing}
+              onChange={e => recordOutcome(index, i, e.target.value as Check['outcome'] || undefined)}>
+              <option value="">Progress only</option>
+              {Object.entries(outcomes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>}
+          </div>
+        })}
+      </fieldset> : null}
+      {(!result.checks.length || missing) && <div className="prompt-actions">
         <button type="button" className="secondary" disabled={!!generation} onClick={() => generateChecks(index)}>
-          Generate checks
+          {result.checks.length ? 'Regenerate checks' : 'Generate checks'}
         </button>
+        {!!result.checks.length && <small>Some assignments have no linked check here. Replacing checks archives ticked progress.</small>}
       </div>}
+      <EarlierResults step={step}/>
     </>}
   </article>
 }
 
 export function Prompts() {
-  const { prompts, selected, generation, busy, error } = useProject()
+  const { prompts, selected, generation, busy, error, idea } = useProject()
   const ready = prompts.filter(step => step.result).length
   const complete = !!ready && ready === prompts.length
   const checks = prompts.flatMap(step => step.result?.checks ?? [])
@@ -112,6 +133,7 @@ export function Prompts() {
         </button>
       </div>
     </div>
+    <RequirementMap selected={selected} prompts={prompts} idea={idea}/>
     <div className="prompt-progress">
       <div className="prompt-row">
         <div role="status">

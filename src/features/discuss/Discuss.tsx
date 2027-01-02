@@ -2,6 +2,8 @@ import { memo, useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { generatePrompts } from '../prompts/generate'
+import { affectedStages } from '../prompts/coverage'
+import { ArchivedPlan, RequirementMap } from '../prompts/RequirementMap'
 import { run, useProject } from '../../store'
 import { CompactBlueprint } from '../blueprint/BlueprintCard'
 import { RequirementsSummary } from '../blueprint/ClarificationForm'
@@ -15,6 +17,8 @@ const decisions = { applied: 'Applied', rejected: 'Rejected', undone: 'Undone' }
 
 export const ReviewMessage = memo(function ReviewMessage({ entry, current }: { entry: Review, current: boolean }) {
   const { reply, verdict, impact, base, proposal, decision } = entry
+  const steps = useProject(state => state.prompts)
+  const affected = proposal && current && !decision ? affectedStages(base, proposal, steps) : []
   const changes = proposal && <Changes before={base} after={proposal}/>
   return <div className="review-message">
     <div className="review-heading">
@@ -44,11 +48,15 @@ export const ReviewMessage = memo(function ReviewMessage({ entry, current }: { e
       : <div className="proposal">
           <h2>Proposed changes</h2>
           {changes}
+          {!!steps.length && <p>Apply archives the current plan and checks. Finalize again for a new plan.
+            {!!affected.length && ' Changed requirements affect steps ' + affected.join(', ') + '.'}</p>}
           <div className="proposal-actions">
             <button type="button" className="primary" onClick={() => decide(entry, 'applied')}>Apply</button>
             <button type="button" className="secondary" onClick={() => decide(entry, 'rejected')}>Reject</button>
           </div>
         </div>)}
+    {entry.beforePlan && <ArchivedPlan design={base} steps={entry.beforePlan}/>}
+    {entry.afterPlan && proposal && <ArchivedPlan design={proposal} steps={entry.afterPlan}/>}
   </div>
 })
 
@@ -91,6 +99,7 @@ export function Discuss() {
       }}>Finalize</button>
     </div>
     {clarification && <RequirementsSummary data={clarification} historical/>}
+    <RequirementMap selected={selected} idea={idea}/>
     <CompactBlueprint blueprint={selected} id="current-blueprint">
       <button className="undo" type="button" disabled={!!busy || !applied} title="Undo the last applied change"
         onClick={() => applied?.role === 'assistant' && decide(applied, 'undone')}>

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { designRows } from '../../lib/llm/architecture'
+import { requirementsOf, unlinkedBrief } from '../../lib/llm/requirements'
 import type { Blueprint } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
 import { review } from '../discuss/review'
@@ -35,6 +36,8 @@ export function BlueprintCard({ blueprint, number }: { blueprint: Blueprint, num
 
 export function CompactBlueprint({ blueprint, id, children }: { blueprint: Blueprint, id: string, children: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const idea = useProject(state => state.idea)
+  const gaps = blueprint.trace ? unlinkedBrief(blueprint, idea) : []
   const assumptions = blueprint.architecture?.contracts?.filter(c => c.name.startsWith('Assumption/'))
 
   return <article className="blueprint panel" aria-labelledby={id}>
@@ -74,6 +77,12 @@ export function CompactBlueprint({ blueprint, id, children }: { blueprint: Bluep
         </div>
       </div>
     </div>
+    {blueprint.trace && id !== 'current-blueprint' && <details className="candidate-requirements">
+      <summary>Proposed requirements · {blueprint.trace.length}
+        {!!gaps.length && ' · Review unlinked brief text'}</summary>
+      {requirementsOf(blueprint).map(r => <p key={r.id}><strong>{r.id}</strong> · {r.scope} · {r.origin} · {r.text}</p>)}
+      {gaps.map((text, i) => <p key={i}>Without a direct link · {text}</p>)}
+    </details>}
     {open && <BlueprintDetails blueprint={blueprint}/>}
   </article>
 }

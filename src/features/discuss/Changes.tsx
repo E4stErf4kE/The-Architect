@@ -1,5 +1,6 @@
 import { designRows } from '../../lib/llm/architecture'
 import type { Blueprint } from '../../lib/llm'
+import { requirementsOf } from '../../lib/llm/requirements'
 
 function rows(blueprint: Blueprint): Record<string, string[]> {
   return {
@@ -9,6 +10,8 @@ function rows(blueprint: Blueprint): Record<string, string[]> {
     Difficulty: [blueprint.difficulty + '/5'],
     Estimate: [blueprint.estimate],
     'MVP features': blueprint.mvpFeatures,
+    Requirements: requirementsOf(blueprint).map(r =>
+      [r.id, 'v' + r.version, r.scope, r.category, r.ref, r.text, ...r.related ?? []].join(' · ')),
     'Optional features': blueprint.optionalFeatures,
     'Tech stack': blueprint.techStack.map(({ name, reason }) => name + ' — ' + reason),
     'Data model': blueprint.dataModel.map(({ entity, fields }) => entity + ' (' + fields.join(', ') + ')'),
