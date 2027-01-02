@@ -62,6 +62,11 @@ export function planRevision(steps: PlannedStep[]) {
   return checksum(JSON.stringify(steps.map(step => plannedStep.parse(step))))
 }
 
+// Check progress and generated editions can change without a plan or design edit.
+export function workRevision(steps: PromptStep[]) {
+  return checksum(JSON.stringify(steps.map(({ result, pending, attempted }) => [result, pending, attempted])))
+}
+
 function checksum(text: string) {
   let hash = 2166136261
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619)

@@ -247,3 +247,18 @@ it('isolates references found only in old prompt prose for review and keeps unre
   expect(change.prompts[0].pending).toBe('review')
   expect(change.prompts[4].pending).toBeUndefined()
 })
+
+it('invalidates pending proposals when instructions change and ignores late writes over edited work', async () => {
+  fetch.mockResolvedValueOnce(response(answer))
+  await sendFeedback(1, question, [], false)
+  fetch.mockResolvedValueOnce(response(writer(1, 'Late replacement')))
+  const pending = generatePrompts(1)
+  const edited = structuredClone(prompts)
+  edited[1].result.prompt = 'Keep this user edit'
+  update({ prompts: edited })
+  await pending
+  expect(state().prompts[1].result?.prompt).toBe('Keep this user edit')
+  expect(preview(state(), turn())).toBeUndefined()
+  decideFeedback(turn(), 'approved')
+  expect(state().selected).toBe(selected)
+})

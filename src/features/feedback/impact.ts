@@ -4,7 +4,7 @@ import { hasDeploymentCommand } from '../../lib/llm/scope'
 import { update, useProject, type Project } from '../../store'
 import type { Review } from '../discuss/review'
 import { affectedStages } from '../prompts/coverage'
-import { checkId, currentPlan, designRevision, maxSteps, planRevision, plannedStep, stageIds, type PromptStep } from '../prompts/format'
+import { checkId, currentPlan, designRevision, maxSteps, planRevision, plannedStep, stageIds, workRevision, type PromptStep } from '../prompts/format'
 import { proposalSchema, type Proposal, type Turn } from './model'
 import { sensitive } from './report'
 
@@ -87,7 +87,7 @@ export function preview(project: Project, turn: Turn) {
   if (!selected || !turn.proposal || !feedback?.turns.includes(turn) ||
     (turn.decision && turn.decision !== 'deferred') || turn.design !== designRevision(selected) ||
     turn.plan !== planRevision(prompts) || turn.reviewCount !== reviewCount(project) ||
-    turn.reportCount !== feedback.reports.length) return
+    turn.reportCount !== feedback.reports.length || turn.work !== workRevision(prompts)) return
   return impact(selected, prompts, turn.proposal, project.idea)
 }
 

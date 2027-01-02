@@ -2,7 +2,7 @@ import { blueprint, chatJSON, RouterError, type Message } from '../../lib/llm'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { run, useProject } from '../../store'
 import { briefContext, withClarification } from '../blueprint/clarification'
-import { designRevision, planRevision, plannedStep, savedCheck, stageIds, currentPlan, checkId } from '../prompts/format'
+import { designRevision, planRevision, workRevision, plannedStep, savedCheck, stageIds, currentPlan, checkId } from '../prompts/format'
 import { relevantReports } from './context'
 import type { Attachment } from './files'
 import { impact, reviewCount } from './impact'
@@ -107,11 +107,12 @@ export async function sendFeedback(index: number, question: string, attachments:
       throw new RouterError('Project changed. Check the latest version and send again.')
     }
     const reports = [...feedback.reports, ...fresh]
+    const accepted = acceptRecords(snapshot, fresh)
     sent = {
-      ...response, stage: index + 1, question, design, plan, files: attachments.map(f => f.name),
+      ...response, stage: index + 1, question, design, plan, work: workRevision(accepted), files: attachments.map(f => f.name),
       reviewCount: reviewCount(state), reportCount: reports.length,
     }
-    return { feedback: { turns: [...feedback.turns, sent], reports }, prompts: acceptRecords(snapshot, fresh) }
+    return { feedback: { turns: [...feedback.turns, sent], reports }, prompts: accepted }
   }, 'Unable to analyze these files. Check the report and context limits.')
   return !!sent && useProject.getState().feedback?.turns.includes(sent)
 }

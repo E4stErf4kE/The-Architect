@@ -29,7 +29,7 @@ export const analysis = z.strictObject({
 })
 const label = z.string().regex(/^[0-9a-f]{8}$/)
 const turnSchema = analysis.extend({
-  question: z.string().trim().min(1).max(4000), stage, design: label, plan: label,
+  question: z.string().trim().min(1).max(4000), stage, design: label, plan: label, work: label,
   reviewCount: z.int().nonnegative(), reportCount: z.int().nonnegative(),
   files: z.array(z.string().min(1).max(120)).max(4),
   approvedScope: z.strictObject({ design: label, plan: label, stages }).optional(),
