@@ -14,7 +14,7 @@ export const architecture = z.strictObject({
   delegated: z.array(detail).max(12).optional(),
 })
 
-export const architectureRules = `Use an optional architecture object only for relevant details beyond existing fields. Its contracts array contains objects with kind, name and rule fields. Use kind ${kinds.join(', ')}. Use exact unique names per kind and short rules with rationale where helpful. Capture shared directories and responsibilities, API paths/signatures, relationships, environment names (no secrets), access controls, quality constraints, tests and limitations when applicable. Put unresolved decisions in openQuestions and minor choices left to the implementer in delegated (string arrays). Omit irrelevant fields. Never invent requirements.`
+export const architectureRules = `Optionally add architecture with contracts (array of objects with kind, name and rule), openQuestions (unresolved decisions) and delegated (minor choices), both string arrays. Use kinds ${kinds.join(', ')}. Give unique exact names and concise rules with reasons. Where relevant include directories, responsibilities, routes, relationships, environment names only, access, limits and testing. Omit irrelevant fields. Never invent requirements.`
 
 export function designRows(design?: z.infer<typeof architecture>) {
   return {

@@ -5,8 +5,8 @@ import { update, useProject } from '../../store'
 import { blueprintMessages } from '../blueprint/prompt'
 import { checkFlowchart } from '../blueprint/repairFlowchart'
 import { decide, review, type Review } from '../discuss/review'
-import { openProject, projectData } from '../history/projects'
-import { agentsMarkdown, promptsMarkdown } from './downloads'
+import { isSavedProject, openProject, projectData } from '../history/projects'
+import { agentsMarkdown, architectureMarkdown, canExport, copyText, promptsMarkdown } from './downloads'
 import { generateChecks, generatePrompts, toggleCheck } from './generate'
 
 // Controlled replies test data propagation and export fidelity. They do not score a model.
@@ -132,6 +132,7 @@ describe.each(['9router', 'ChatGPT'])('%s simulated workflow', provider => {
     await decide(messages[0] as Review, 'applied')
     await generatePrompts()
     const saved = structuredClone({ ...projectData(useProject.getState()), id: 'case', step: 3 as const, updatedAt: 1 })
+    expect(isSavedProject(saved)).toBe(true)
     update(openProject(saved))
     await generatePrompts()
     await generateChecks(1)
@@ -167,7 +168,27 @@ describe.each(['9router', 'ChatGPT'])('%s simulated workflow', provider => {
     expect(inputs[3].agents).not.toContain(steps[1].provides)
     expect(inputs[6]).toMatchObject({ blueprint: { mvpFeatures: [idea, decision], techStack: card.techStack,
       dataModel: card.dataModel }, step: steps[1], prompt: decision })
-    const output = promptsMarkdown(useProject.getState().prompts, approved)
+    const { prompts } = useProject.getState()
+    const output = promptsMarkdown(prompts, approved)
+    const copy = copyText(prompts, 1, approved)
+    const last = copyText(prompts, 2, approved)
+    expect(last).toContain(steps[1].provides)
+    expect(last).toContain('Requires step 2')
+    expect(copy).toContain('Requires step 1')
+    expect(copy).toContain(steps[1].work.deliverable)
+    expect(copy).toContain('field:' + entity + '.' + fields[0])
+    const architecture = architectureMarkdown(saved.selected!)
+    for (const text of [inputs[3].agents, architecture, output, copy]) {
+      for (const expected of [stack, idea, decision, entity, prompts[0].revision!]) expect(text).toContain(expected)
+      expect(text).not.toMatch(/Unused alternative|Review only/)
+      expect(canExport(text)).toBe(true)
+    }
+    expect(architecture).toContain(setup)
+    expect(architecture).toContain(approved.flowchart)
+    expect(architecture).not.toContain(steps[1].provides)
+    expect(architecture).not.toMatch(/## Technical contracts|## Open questions|## Delegated details/)
+    expect(prompts[1].result?.checks.map(check => check.text)).toEqual(checks)
+    for (const check of checks) expect(check).toMatch(/\. Expect .+\.$/)
     expect(output).toContain('## Approved architecture')
     expect(output).toContain('**Planned interface**')
     expect(output).toContain(stack)
