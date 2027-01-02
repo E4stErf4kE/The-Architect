@@ -1,7 +1,7 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useProject } from '../../store'
 import { ConnectionError } from '../settings/ChatGPT'
-import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
+import { agentsMarkdown, architectureMarkdown, canExport, copyText, download, promptsMarkdown } from './downloads'
 import type { PromptStep } from './format'
 import { generateChecks, generatePrompts, toggleCheck } from './generate'
 import { deploymentNote, reviewPrompt } from './quality'
@@ -14,7 +14,7 @@ function DownloadIcon() {
   </svg>
 }
 
-function Copy({ prompt }: { prompt: string }) {
+function Copy({ index }: { index: number }) {
   const [status, setStatus] = useState('Copy')
   useEffect(() => {
     if (status === 'Copy') return
@@ -23,7 +23,9 @@ function Copy({ prompt }: { prompt: string }) {
   }, [status])
 
   return <button type="button" className="secondary" aria-live="polite" onClick={async () => {
-    if (!canExport(prompt)) return
+    const { prompts, selected } = useProject.getState()
+    const prompt = selected && copyText(prompts, index, selected)
+    if (!prompt || !canExport(prompt)) return
     try {
       await navigator.clipboard.writeText(prompt)
       setStatus('Copied')
@@ -53,10 +55,12 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
         {writing && <small>Writing…</small>}
         {!writing && (result || error) && <button type="button" className="regenerate" disabled={!!generation}
           onClick={() => generatePrompts(index)}>Regenerate</button>}
-        {result && <Copy key={result.prompt} prompt={result.prompt}/>}
+        {result && <Copy key={result.prompt} index={index}/>}
       </div>
     </div>
     {!result && <p>{goal}</p>}
+    {step.work && <small>Deliverable — {step.work.deliverable}
+      {step.work.dependsOn.length > 0 && ' · Requires ' + step.work.dependsOn.join(', ')}</small>}
     {error && !writing && <ConnectionError message={error} previous={!!result}/>}
     {result && <>
       <pre>{result.prompt}</pre>
@@ -102,6 +106,9 @@ export function Prompts() {
         </button>
         <button type="button" onClick={() => download('AGENTS.md', agentsMarkdown(selected))}>
           <DownloadIcon/><span className="sr-only">Download </span>AGENTS.md
+        </button>
+        <button type="button" onClick={() => download('ARCHITECTURE.md', architectureMarkdown(selected))}>
+          <DownloadIcon/><span className="sr-only">Download </span>ARCHITECTURE.md
         </button>
       </div>
     </div>

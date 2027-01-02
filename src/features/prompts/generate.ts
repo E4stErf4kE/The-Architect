@@ -1,7 +1,7 @@
 import { blueprint as blueprintSchema, chat, chatJSON, RouterError } from '../../lib/llm'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
-import { agentsMarkdown } from './downloads'
+import { setupContext } from './downloads'
 import { currentPlan, designRevision, maxSteps, parseChecks, parseStep, planFor, plannedStep, type PlannedStep, type PromptStep } from './format'
 
 const planner = `Plan the ordered build steps for this blueprint. The first step sets up the project and AGENTS.md. The last step writes the README and explains the architecture and its tradeoffs in plain language. Respond with JSON only.
@@ -126,9 +126,7 @@ export async function generatePrompts(only?: number) {
           { role: 'system', content: writer },
           { role: 'user', content: JSON.stringify({
             idea, plan: writerPlan(steps, index), stepNumber: index + 1,
-            ...(index === 0 ? {
-              agents: agentsMarkdown(blueprint), architecture: blueprint.architecture, flowchart: blueprint.flowchart,
-            } : { blueprint }),
+            ...(index === 0 ? setupContext(blueprint) : { blueprint }),
           }) },
         ], { signal })
         signal.throwIfAborted()

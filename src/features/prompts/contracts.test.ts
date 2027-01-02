@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Blueprint } from '../../lib/llm'
 import { update, useProject } from '../../store'
 import { isSavedProject, openProject, projectData } from '../history/projects'
+import { agentsMarkdown, architectureMarkdown, canExport, copyText, promptsMarkdown, setupContext } from './downloads'
 import { designRevision, parseStep, planFor } from './format'
 import { generateChecks, generatePrompts, toggleCheck } from './generate'
 
@@ -99,4 +100,80 @@ it('corrects a bad plan once, isolates an invalid writer and retains the good st
   expect(contexts[4]).toEqual(contexts[6])
   expect(contexts[5].dependencies).toEqual([{ number: 1, title: 'Store', provides: steps[0].provides,
     deliverable: steps[0].work.deliverable }])
+})
+
+it('derives aligned, inert design files, scoped copies and Markdown without model calls', () => {
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  const revision = designRevision(selected)
+  const prompts = steps.map(step => ({ ...step, revision, result: { prompt: 'Inspect behavior.', checks: [] } }))
+  const architecture = architectureMarkdown(selected)
+  const agents = agentsMarkdown(selected)
+  const output = promptsMarkdown(prompts, selected)
+  const copy = copyText(prompts, 1, selected)
+  for (const text of [agents, architecture, output, copy]) {
+    expect(text).toContain(revision)
+    expect(text).toContain('SQLite')
+    expect(text).toContain('Tasks')
+    expect(canExport(text)).toBe(true)
+  }
+  expect(architecture).toBe(architectureMarkdown(structuredClone(selected)))
+  for (const contract of selected.architecture!.contracts!) {
+    expect(architecture).toContain(contract.name)
+    expect(architecture).toContain(contract.rule)
+  }
+  expect(architecture).toContain('Open questions')
+  expect(architecture).toContain('Delegated details')
+  expect(architecture).not.toContain('Inspect behavior.')
+  expect(agents).toContain('inspect the repository')
+  expect(agents).toContain('src/store')
+  expect(agents).toContain('Session cookie')
+  expect(agents).toContain('ARCHITECTURE.md')
+  expect(agents).not.toContain('insertTask')
+  for (const text of [copy, output]) {
+    expect(text).toContain('Requires step 1')
+    expect(text).toContain('Local task endpoints')
+    expect(text).toContain('insertTask')
+    expect(text).toContain('POST /tasks')
+    expect(text).toContain('Inspect behavior.')
+  }
+  expect(() => promptsMarkdown([], selected)).toThrow()
+  const changed = { ...selected, name: 'Other project' }
+  expect(() => promptsMarkdown(prompts, changed)).toThrow(/design/)
+  expect(copyText(prompts, 1, changed)).toBe('')
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it('keeps long requirements intact for setup and architecture but limits the agent summary', () => {
+  const feature = 'Work locally. '.repeat(220) + 'Critical ending.'
+  const design = { ...selected, mvpFeatures: [feature] }
+  expect(architectureMarkdown(design)).toContain(feature)
+  expect(agentsMarkdown(design)).not.toContain(feature)
+  expect(setupContext(design).blueprint?.mvpFeatures).toEqual([feature])
+  const legacy = { ...selected, architecture: undefined, flowchart: '' }
+  expect(architectureMarkdown(legacy)).not.toMatch(/Mermaid|Technical contracts|## Open questions/)
+  expect(architectureMarkdown({ ...legacy, angle: 'Plain\n```\n# Injected' })).not.toContain('\n# Injected')
+})
+
+it.each([
+  'API_KEY=synthetic-sample', 'access_token="temporary_sample"',
+  'Authorization: Bearer sample.header.value', 'https://demo:example@localhost',
+  '-----BEGIN PRIVATE KEY-----', 'sk-' + 'synthetic'.repeat(3),
+])('blocks likely credentials before any download or clipboard write %#', secret => {
+  const design = { ...selected, description: secret }
+  const prompt = { title: 'Example', goal: 'Test', result: { prompt: 'Inspect the project.', checks: [] } }
+  expect(canExport(architectureMarkdown(design))).toBe(false)
+  expect(canExport(agentsMarkdown(design))).toBe(false)
+  expect(canExport(promptsMarkdown([prompt], design))).toBe(false)
+  expect(canExport(copyText([{ ...prompt, goal: secret }], 0, design))).toBe(false)
+  expect(state().error).not.toContain(secret)
+})
+
+it('permits safe configuration guidance without exporting credential settings', () => {
+  expect(canExport('Use API_KEY=<placeholder> and set SESSION_TOKEN=${SESSION_TOKEN}.')).toBe(true)
+  const key = 'private*key'
+  update({ key })
+  const result = { prompt: 'Inspect configuration.', checks: [{ text: key, done: false }] }
+  expect(canExport(promptsMarkdown([{ ...steps[0], work: undefined, result }], selected))).toBe(false)
+  expect(canExport(architectureMarkdown({ ...selected, description: key }))).toBe(false)
 })

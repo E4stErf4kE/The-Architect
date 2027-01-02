@@ -98,7 +98,14 @@ async page => {
         return create(blob)
       }
     })
-    for (const filename of ['AGENTS.md', 'PROMPTS.md']) {
+    await tab.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: text => { window.copied = text } } })
+    })
+    await button('Copy').last().click()
+    const copied = await tab.evaluate(() => window.copied)
+    check(copied.includes('Requires step 1') && copied.includes(step.provides) && !copied.includes(key), 'Copy missing context')
+    const revision = copied.match(/Design revision [0-9a-f]{8}/)[0]
+    for (const filename of ['AGENTS.md', 'PROMPTS.md', 'ARCHITECTURE.md']) {
       const ready = tab.waitForEvent('download')
       await button('Download ' + filename).click()
       const file = await ready
@@ -106,7 +113,10 @@ async page => {
       const text = await tab.evaluate(() => window.lastDownload)
       check(!text.includes(key) && !text.includes(phrase), 'Sensitive text in download')
       check(text.includes('IndexedDB — Offline data') && text.includes('Note (text)'), 'Missing approved design')
-      if (filename === 'AGENTS.md') {
+      check(text.includes(revision), 'Revision mismatch')
+      if (filename === 'ARCHITECTURE.md') {
+        check(text.includes(blueprint.flowchart) && !text.includes(step.provides), 'Architecture includes planner data')
+      } else if (filename === 'AGENTS.md') {
         check(text === instructions && text.includes('must not set up deployment'), 'Setup file mismatch')
         check(!text.includes(step.provides), 'Planner hint elevated to approved decision')
       } else {
@@ -116,13 +126,13 @@ async page => {
       }
     }
     const replacement = 'Create AGENTS.md and implement saveNote in notes.ts. Verify one saved note after restart. Commit and stop.'
-    answers.push(replacement + '\n===CHECKS===\nSave a note. Expect success.\nRestart. Expect one note.\nRead it. Expect the original text.')
+    answers.push('{"step":1,"uses":[]}\n' + replacement + '\n===CHECKS===\nSave a note. Expect success.\nRestart. Expect one note.\nRead it. Expect the original text.')
     await button('Regenerate').first().click()
     await tab.getByText(replacement, { exact: true }).waitFor()
     check(!await tab.locator('.prompt').first().locator('.prompt-review').count(), 'Stale review after regeneration')
     check(requests.join(',') === ',,,1,2,2,1' && !answers.length, 'Review caused extra requests')
     check(!errors.length, 'Unexpected browser error')
-    return 'Draft, damaged history, pause, reload, resume, ticks, both downloads and review updates passed.'
+    return 'Draft, damaged history, pause, reload, resume, ticks, all three downloads and review updates passed.'
   } finally {
     await context.close()
   }
