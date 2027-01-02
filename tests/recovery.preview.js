@@ -7,7 +7,7 @@ async page => {
   tab.setDefaultTimeout(8000)
   const key = crypto.randomUUID()
   const phrase = 'temporary passphrase'
-  const step = { title: 'Notes', goal: 'Save locally' }
+  const step = { title: 'Notes', goal: 'Save locally', provides: 'notes.ts exports saveNote' }
   const blueprint = {
     name: 'Notes', description: 'Offline editor', angle: 'Local', difficulty: 1, estimate: 'One day',
     techStack: [{ name: 'IndexedDB', reason: 'Offline data' }], mvpFeatures: ['Save'], optionalFeatures: [],
@@ -23,6 +23,7 @@ async page => {
     'Write the README.\n===CHECKS===\nInstall.\nTest.\nRead limitations.',
   ]
   const requests = []
+  let instructions
   const errors = []
   // Primary controls include a decorative arrow in the accessible name.
   const button = name => tab.getByRole('button', { name, exact: typeof name === 'string' })
@@ -43,7 +44,10 @@ async page => {
       if (url === origin + '/' || url.startsWith(origin + '/assets/')) return route.continue()
       if (url !== 'http://localhost:20128/v1/chat/completions') return route.abort()
       const messages = request.postDataJSON().messages
-      requests.push(JSON.parse(messages[1].content).stepNumber)
+      const input = JSON.parse(messages[1].content)
+      requests.push(input.stepNumber)
+      if (input.stepNumber === 1) instructions = input.agents
+      if (input.stepNumber) check(input.plan.steps[0].provides === step.provides, 'Lost interface on resume')
       const content = answers.shift()
       if (content === null) return route.fulfill({ status: 401, json: {} })
       return route.fulfill({ json: { choices: [{ message: { content } }] } })
@@ -98,8 +102,14 @@ async page => {
       check(file.suggestedFilename() === filename && !await file.failure(), 'Download failed')
       const text = await tab.evaluate(() => window.lastDownload)
       check(!text.includes(key) && !text.includes(phrase), 'Sensitive text in download')
-      if (filename === 'AGENTS.md') check(text.includes('must not set up deployment'), 'Missing scope')
-      else check(text.includes('- [x] Save a note.') && text.includes('Write the README.'), 'Missing prompt or tick')
+      check(text.includes('IndexedDB — Offline data') && text.includes('Note (text)'), 'Missing approved design')
+      if (filename === 'AGENTS.md') {
+        check(text === instructions && text.includes('must not set up deployment'), 'Setup file mismatch')
+        check(!text.includes(step.provides), 'Planner hint elevated to approved decision')
+      } else {
+        check(text.includes('- [x] Save a note.') && text.includes('Write the README.'), 'Missing prompt or tick')
+        check(text.includes(blueprint.flowchart) && text.includes(step.provides), 'Missing flow or planned interface')
+      }
     }
     check(!errors.length, 'Unexpected browser error')
     return 'Draft, damaged history, pause, reload, unlock, resume, ticks and both downloads passed.'

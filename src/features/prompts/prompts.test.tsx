@@ -55,15 +55,16 @@ it('rejects excessive automatic writing before sending any step for either malfo
 
 it('shares conditional portability rules with the coding agent without flagging them as deployment commands', () => {
   expect(LOCAL_SCOPE).toContain(PROJECT_RULES)
-  expect(agentsMarkdown).toContain(PROJECT_RULES)
+  const instructions = agentsMarkdown(blueprint)
+  expect(instructions).toContain(PROJECT_RULES)
   expect(PROJECT_RULES).toContain('only when explicitly requested or justified by project requirements')
   expect(PROJECT_RULES).toContain('When using environment variables, provide a safe .env.example')
   expect(PROJECT_RULES).toContain('Where applicable, include database initialization and migrations')
   expect(PROJECT_RULES).toContain('Do not set up or run deployment')
   expect(PROJECT_RULES).toContain('Never claim deployment or production readiness without implementing and verifying')
-  expect(hasDeploymentCommand(agentsMarkdown)).toBe(false)
-  expect(agentsMarkdown).not.toContain('Bind development servers to localhost.')
-  expect(agentsMarkdown).toContain('configurable service URLs')
+  expect(hasDeploymentCommand(instructions)).toBe(false)
+  expect(instructions).not.toContain('Bind development servers to localhost.')
+  expect(instructions).toContain('configurable service URLs')
 })
 
 it('also warns about commands found only in manual checks, preserving the instructions', () => {
@@ -72,7 +73,7 @@ it('also warns about commands found only in manual checks, preserving the instru
   const html = renderToStaticMarkup(<PromptCard step={step} index={0}/>)
   expect(html).toContain('deployment command')
   expect(html).toContain('Run vercel deploy')
-  expect(promptsMarkdown([step])).toContain('Run vercel deploy')
+  expect(promptsMarkdown([step], blueprint)).toContain('Run vercel deploy')
 })
 
 it('finishes a local MySQL POS plan with one call per prompt and no scope warnings', async () => {
@@ -114,7 +115,7 @@ it('shows a deployment command with a warning and keeps the prompt available wit
   expect(html).toContain('<pre>' + prompt + '</pre><small class="scope-warning"')
   expect(html).toContain('deployment command')
   expect(html).not.toContain('role="alert"')
-  expect(promptsMarkdown(state().prompts)).toContain(prompt)
+  expect(promptsMarkdown(state().prompts, blueprint)).toContain(prompt)
 })
 
 it.each(['vercel deploy', 'netlify deploy --prod', 'fly deploy', 'docker push registry.example/app',
@@ -145,7 +146,7 @@ it('opens Prompts immediately, plans once, then writes in order with scoped cont
     const [system, user] = JSON.parse(request.body).messages
     expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
     const context = JSON.parse(user.content)
-    expect(context.blueprint).toEqual(blueprint)
+    if (i !== 1) expect(context.blueprint).toEqual(blueprint)
     if (!i) {
       expect(system.content).toMatch(/^Plan the ordered build steps.*AGENTS.md.*README/)
       expect(system.content).toContain('verify the documented setup from scratch')
@@ -161,7 +162,10 @@ it('opens Prompts immediately, plans once, then writes in order with scoped cont
       expect(context.stepNumber).toBe(i)
       expect(context).not.toHaveProperty('step')
       expect(context.plan.steps).toEqual(steps)
-      if (i === 1) expect(context.agents).toContain(agentsMarkdown)
+      if (i === 1) {
+        expect(context.agents).toBe(agentsMarkdown(blueprint))
+        expect(context).not.toHaveProperty('blueprint')
+      } else expect(context).not.toHaveProperty('agents')
     }
   }
   expect(state().prompts.map(step => step.result?.prompt)).toEqual(steps.map(step => step.goal + '. Commit and stop.'))
@@ -253,7 +257,8 @@ it('carries an applied offline design through finalization, restore, regenerated
     expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
     expect(request.body).not.toContain(change.reply)
     const context = JSON.parse(user.content)
-    if (i < 4) expect(context.blueprint).toEqual(approved)
+    if (i === 1) expect(context.agents).toBe(agentsMarkdown(approved))
+    else if (i < 4) expect(context.blueprint).toEqual(approved)
     if (i === 0) {
       expect(context.idea).toBe('Web notes')
       expect(system.content).toContain('approved blueprint over any conflicting details')
@@ -264,7 +269,19 @@ it('carries an applied offline design through finalization, restore, regenerated
       expect(context.step).toEqual(planSteps[1])
     }
   }
-  const exported = promptsMarkdown(state().prompts)
+  const exported = promptsMarkdown(state().prompts, state().selected!)
+  const instructions = agentsMarkdown(state().selected!)
+  for (const text of [instructions, exported]) {
+    expect(text).toContain('Offline desktop app')
+    expect(text).toContain('SQLite — Use a configurable file per workspace')
+    expect(text).toContain('Note (text)')
+    expect(text).toContain('Save without a network')
+    expect(text).toContain('Deferred features outside the MVP\n- Export PDF')
+    expect(text).not.toMatch(/Web notes|Review text|React|router-test-key/)
+  }
+  expect(instructions).not.toContain(approved.flowchart)
+  expect(exported).toContain(approved.flowchart)
+  expect(exported).toContain('Persist notes offline')
   expect(exported).toContain(prompt)
   for (const check of localChecks) expect(exported).toContain('- [ ] ' + check)
   expect(exported).not.toContain(change.reply)
@@ -289,8 +306,8 @@ it('saves a prompt without a separator, finishes the plan and only requests chec
   expect(html).toContain('<pre>' + prompt + '</pre>')
   expect(html).toContain('Generate checks')
   expect(html).not.toMatch(/role="alert"|How to check/)
-  expect(promptsMarkdown([middle])).toContain(prompt)
-  expect(promptsMarkdown([middle])).not.toContain('How to check')
+  expect(promptsMarkdown([middle], blueprint)).toContain(prompt)
+  expect(promptsMarkdown([middle], blueprint)).not.toContain('How to check')
 
   await generateChecks(1)
   await generateChecks(1)
@@ -407,9 +424,9 @@ it('accepts real commands and CRLF, renders escaped text and exports checks outs
   expect(html).toMatch(/<pre>[\s\S]*&lt;script&gt;[\s\S]*<\/pre>.*How to check/)
   expect(html).not.toContain('===CHECKS===')
   expect(html.match(/type="checkbox"/g)).toHaveLength(3)
-  expect(promptsMarkdown([step])).toContain('```text\n' + prompt + '\n```\n\n### How to check')
-  expect(promptsMarkdown([step])).toContain('- [x] Klik Baru dan lihat editor.')
-  expect(agentsMarkdown).toContain('runs locally, stays ready to deploy and must not set up deployment')
+  expect(promptsMarkdown([step], blueprint)).toContain('```text\n' + prompt + '\n```\n\n### How to check')
+  expect(promptsMarkdown([step], blueprint)).toContain('- [x] Klik Baru dan lihat editor.')
+  expect(agentsMarkdown(blueprint)).toContain('runs locally, stays ready to deploy and must not set up deployment')
 })
 
 it('renders generated HTML and links literally in prompts and checks', async () => {
@@ -436,10 +453,24 @@ it('blocks a key in restored prompt text or a Markdown download before creating 
   const result = parseAnswer(answer('Build using ' + key))
   expect(canExport(result.prompt)).toBe(false)
   update({ error: '' })
-  download('PROMPTS.md', promptsMarkdown([{ ...steps[0], result }]))
+  download('PROMPTS.md', promptsMarkdown([{ ...steps[0], result }], blueprint))
   expect(state().error).toContain('Cannot export')
   expect(state().error).not.toContain(key)
-  expect(canExport(agentsMarkdown)).toBe(true)
+  expect(canExport(agentsMarkdown(blueprint))).toBe(true)
+  const restored = { ...blueprint, angle: key }
+  download('AGENTS.md', agentsMarkdown(restored))
+  download('PROMPTS.md', promptsMarkdown([{ ...steps[0], result: parseAnswer('Save.') }], restored))
+  expect(state().error).toContain('Cannot export')
+  expect(state().error).not.toContain(key)
+})
+
+it('blocks the active key even after a restored plan field is escaped for Markdown', () => {
+  const key = 'synthetic_secret#key'
+  update({ key })
+  const text = promptsMarkdown([{ ...steps[0], provides: key, result: parseAnswer('Save.') }], blueprint)
+  expect(text).not.toContain(key)
+  expect(canExport(text)).toBe(false)
+  expect(state().error).not.toContain(key)
 })
 
 it('preserves local addresses, flags and the scope instruction about future readiness', () => {
@@ -459,5 +490,23 @@ it('preserves prompt formatting as inert text inside the exported Markdown fence
   const prompt = '# Setup\n```sh\nnpm run dev\n```\n<script>test()</script>'
   const result = parseAnswer(answer(prompt))
   expect(result.prompt).toBe(prompt)
-  expect(promptsMarkdown([{ ...steps[0], result }])).toContain('````text\n' + prompt + '\n````')
+  expect(promptsMarkdown([{ ...steps[0], result }], blueprint)).toContain('````text\n' + prompt + '\n````')
+})
+
+it('contains hostile project fields and diagram source inside literal blocks and keeps plan hints separate', () => {
+  const hostile = {
+    ...blueprint, name: 'Name\n## Not a heading', angle: 'X\n```\n<img src=x>',
+    flowchart: 'flowchart TD\n````\n<script>alert(1)</script>',
+  }
+  const task = { ...steps[0], provides: 'notes.save(text)', result: parseAnswer('Edit notes.') }
+  const file = promptsMarkdown([task], hostile)
+  expect(file).toContain('`````text\n' + hostile.flowchart + '\n`````')
+  expect(file).toContain('**Planned interface** — notes.save\\(text\\)')
+  for (const text of [agentsMarkdown(hostile), file]) {
+    expect(text).toContain('````text\nProject — Name ## Not a heading')
+    expect(text).toContain('X ``` <img src=x>')
+    expect(text).not.toContain('\n## Not a heading')
+  }
+  expect(agentsMarkdown(hostile)).not.toContain(task.provides)
+  expect(() => promptsMarkdown(steps, hostile)).toThrow('Finish all prompts')
 })

@@ -82,19 +82,20 @@ export function Prompts() {
   const complete = !!ready && ready === prompts.length
   const checks = prompts.flatMap(step => step.result?.checks ?? [])
   const firstError = prompts.findIndex(step => step.error)
+  if (!selected) return null
 
   return <>
     <div className="prompt-row">
       <div>
         <p className="eyebrow">Step 04 / 04</p>
         <h1>Implementation prompts</h1>
-        <p>{selected?.name}</p>
+        <p>{selected.name}</p>
       </div>
       <div className="prompt-actions downloads">
-        <button type="button" disabled={!complete || !!generation} onClick={() => download('PROMPTS.md', promptsMarkdown(prompts))}>
+        <button type="button" disabled={!complete || !!generation} onClick={() => download('PROMPTS.md', promptsMarkdown(prompts, selected))}>
           <DownloadIcon/><span className="sr-only">Download </span>PROMPTS.md
         </button>
-        <button type="button" onClick={() => download('AGENTS.md', agentsMarkdown)}>
+        <button type="button" onClick={() => download('AGENTS.md', agentsMarkdown(selected))}>
           <DownloadIcon/><span className="sr-only">Download </span>AGENTS.md
         </button>
       </div>
