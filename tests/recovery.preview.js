@@ -7,7 +7,7 @@ async page => {
   tab.setDefaultTimeout(8000)
   const key = crypto.randomUUID()
   const phrase = 'temporary passphrase'
-  const step = { title: 'Notes', goal: 'Save locally', provides: 'notes.ts exports saveNote' }
+  const step = { title: 'Notes', goal: 'Save locally', work: { dependsOn: [], covers: [1], uses: [], deliverable: 'Local notes' }, provides: 'notes.ts exports saveNote' }
   const blueprint = {
     name: 'Notes', description: 'Offline editor', angle: 'Local', difficulty: 1, estimate: 'One day',
     techStack: [{ name: 'IndexedDB', reason: 'Offline data' }], mvpFeatures: ['Save'], optionalFeatures: [],
@@ -17,10 +17,10 @@ async page => {
   const answers = [
     JSON.stringify({ blueprints: [blueprint] }),
     JSON.stringify({ reply: 'Keep offline support.', verdict: 'agree', impact: 'Local', proposal: null }),
-    JSON.stringify({ steps: [step, { title: 'README', goal: 'Document limitations' }] }),
-    'Save offline.\n===CHECKS===\nSave a note.\nRestart.\nRead it.',
+    JSON.stringify({ steps: [step, { title: 'README', goal: 'Document limitations', work: { dependsOn: [1], covers: [], uses: [], deliverable: 'README' } }] }),
+    '{"step":1,"uses":[]}\nSave offline.\n===CHECKS===\nSave a note.\nRestart.\nRead it.',
     null,
-    'Write the README.\n===CHECKS===\nInstall.\nTest.\nRead limitations.',
+    '{"step":2,"uses":[]}\nWrite the README.\n===CHECKS===\nInstall.\nTest.\nRead limitations.',
   ]
   const requests = []
   let instructions

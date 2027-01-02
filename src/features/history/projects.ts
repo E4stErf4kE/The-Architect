@@ -3,7 +3,7 @@ import { blueprint, blueprintCounts, critique } from '../../lib/llm'
 import { containsKey } from '../../lib/llm/router'
 import { z } from '../../lib/zod'
 import { blankProject, connected, update, useProject, type Project } from '../../store'
-import { plannedStep } from '../prompts/format'
+import { currentPlan, plannedStep } from '../prompts/format'
 
 const preferences = z.object({
   idea: z.string(), level: z.string(), targetSkills: z.string(), blueprintCount: z.literal(blueprintCounts),
@@ -20,7 +20,8 @@ const savedProject = preferences.extend({
   ])),
   // Older projects may contain more steps than the current generation limit.
   prompts: z.array(plannedStep.extend({
-    result: z.object({ prompt: z.string().min(1), checks: z.array(z.object({
+    revision: z.string().optional(),
+    result: z.object({ prompt: z.string().trim().min(1), checks: z.array(z.object({
       text: z.string(), done: z.boolean(),
     })) }).optional(),
     error: z.string().optional(),
@@ -29,7 +30,8 @@ const savedProject = preferences.extend({
 
 export function isSavedProject(value: unknown): value is SavedProject {
   // Zod's parsed copy would break the shared object identities used for Apply and Undo.
-  return savedProject.safeParse(value).success
+  const parsed = savedProject.safeParse(value)
+  return parsed.success && currentPlan(parsed.data.prompts, parsed.data.selected)
 }
 
 // Use an explicit field list in both directions. Keep the entire review graph in one

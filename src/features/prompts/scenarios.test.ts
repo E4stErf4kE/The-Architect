@@ -98,15 +98,22 @@ describe.each(['9router', 'ChatGPT'])('%s simulated workflow', provider => {
     const steps = [
       { title: 'Setup', goal: setup }, { title: 'Implement', goal: decision, provides: entity + '(' + fields.join(', ') + ')' },
       { title: 'README', goal: 'Verify a clean setup, applicable builds and known limitations.' },
-    ]
+    ].map((item, i) => ({
+      ...item, work: {
+        deliverable: [stack + ' setup', entity + ' behavior', 'README.md'][i],
+        dependsOn: i ? [i] : [], covers: i === 1 ? [1, 2] : [],
+        uses: i === 1 ? ['entity:' + entity, 'field:' + entity + '.' + fields[0]] : ['stack:' + stack],
+      },
+    }))
+    const header = (i: number) => JSON.stringify({ step: i + 1, uses: steps[i].work.uses }) + '\n'
     const replies = [
       JSON.stringify({ blueprints: [card, { ...card, angle: 'Unused alternative' }] }),
       JSON.stringify({ reply: 'Review only', verdict: 'caution', impact: 'Scope', proposal: approved }),
       JSON.stringify({ steps }),
-      'Create AGENTS.md. ' + setup + '\n===CHECKS===\nRead AGENTS.md. Expect local scope.\nCheck setup. Expect ' + stack +
+      header(0) + 'Create AGENTS.md. ' + setup + '\n===CHECKS===\nRead AGENTS.md. Expect local scope.\nCheck setup. Expect ' + stack +
         '.\nReview tracked files. Expect no secrets.',
-      decision,
-      'Write the README. ' + steps[2].goal + '\n===CHECKS===\nRepeat setup. Expect success.\n' +
+      header(1) + decision,
+      header(2) + 'Write the README. ' + steps[2].goal + '\n===CHECKS===\nRepeat setup. Expect success.\n' +
         'Run documented tests. Expect passing results.\nRead limitations. Expect development assumptions.',
       checks.join('\n'),
     ]
@@ -130,6 +137,10 @@ describe.each(['9router', 'ChatGPT'])('%s simulated workflow', provider => {
     await generateChecks(1)
     toggleCheck(1, 0)
 
+    if (provider === '9router' && process.env.ARCHITECT_METRICS) {
+      const sizes = requests.map(messages => messages.reduce((sum, m) => sum + m.content.length, 0))
+      console.info(name, sizes.join('/'), sizes.reduce((sum, size) => sum + size, 0))
+    }
     expect(requests).toHaveLength(7)
     const inputs = requests.map(([system, user]) => {
       expect(system.role).toBe('system')
@@ -145,7 +156,10 @@ describe.each(['9router', 'ChatGPT'])('%s simulated workflow', provider => {
       else expect(input.blueprint).toEqual(approved)
       expect(JSON.stringify(input)).not.toMatch(/Unused alternative|Review only/)
     }
-    for (const input of inputs.slice(3, 6)) expect(input.plan.steps).toEqual(steps)
+    for (const input of inputs.slice(3, 6)) {
+      expect(input.plan.steps).toEqual(steps.map((step, i) => i === input.stepNumber - 1 ? step :
+        { title: step.title, provides: step.provides, deliverable: step.work.deliverable }))
+    }
     expect(inputs.slice(3, 6).map(input => input.plan.steps[input.stepNumber - 1])).toEqual(steps)
     expect(inputs[3].agents).toContain(decision)
     expect(inputs[3].agents).toContain(stack)

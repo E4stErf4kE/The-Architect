@@ -5,7 +5,7 @@ import { update, useProject } from '../../store'
 import { decide, type Review } from '../discuss/review'
 import { isSavedProject, openProject, projectData } from '../history/projects'
 import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
-import { parseAnswer, plan } from './format'
+import { parseAnswer, planFor } from './format'
 import { generateChecks, generatePrompts, toggleCheck } from './generate'
 import { PromptCard } from './Prompts'
 
@@ -20,6 +20,13 @@ const steps = [
   { title: 'Notes', goal: 'Edit notes' },
   { title: 'README', goal: 'Explain the architecture and how to run locally' },
 ]
+const plan = planFor(blueprint)
+function scheduled<T extends { title: string }>(items: T[]) {
+  return items.map((step, i) => ({
+    ...step, work: { deliverable: step.title, dependsOn: i ? [i] : [], covers: [1], uses: [] },
+  }))
+}
+const routed = (step: number, text: string) => JSON.stringify({ step, uses: [] }) + '\n' + text
 const checks = '1. Jalankan npm test dan lihat semua lulus.\n- Klik Baru dan lihat editor.\nKlik Simpan dan lihat catatan.'
 const answer = (prompt: string) => prompt + '\n===CHECKS===\n' + checks
 const completion = (content: string) => Response.json({ choices: [{ message: { content } }] })
@@ -36,14 +43,14 @@ afterEach(() => {
 it('validates ordered step structure without filtering the subject or fixing a step count', () => {
   const many = Array.from({ length: 42 }, (_, i) => ({ title: 'Task ' + i, goal: 'Run locally' }))
   many.push({ title: 'Hosting', goal: 'Deploy on Vercel' })
-  expect(plan.parse({ steps: many }).steps).toEqual(many)
+  expect(plan.parse({ steps: scheduled(many) }).steps).toEqual(scheduled(many))
   for (const invalid of [[], [{ title: 'Setup' }], [{ ...steps[0], goal: ' ' }], [{ ...steps[0], title: 'Two\nlines' }]]) {
-    expect(plan.safeParse({ steps: invalid }).success).toBe(false)
+    expect(plan.safeParse({ steps: scheduled(invalid) }).success).toBe(false)
   }
 })
 
 it('rejects excessive automatic writing before sending any step for either malformed plan', async () => {
-  const content = JSON.stringify({ steps: Array(51).fill(steps[0]) })
+  const content = JSON.stringify({ steps: scheduled(Array(51).fill(steps[0])) })
   const fetch = vi.fn(async () => completion(content))
   vi.stubGlobal('fetch', fetch)
   await generatePrompts()
@@ -88,8 +95,8 @@ it('finishes a local MySQL POS plan with one call per prompt and no scope warnin
     'Document the production build and state clearly: do not deploy to a VPS.',
   ]
   update({ idea: 'POS app with local MySQL', selected: pos })
-  const fetch = vi.fn().mockResolvedValueOnce(completion(JSON.stringify({ steps: tasks })))
-  for (const prompt of prompts) fetch.mockResolvedValueOnce(completion(answer(prompt)))
+  const fetch = vi.fn().mockResolvedValueOnce(completion(JSON.stringify({ steps: scheduled(tasks) })))
+  for (const [i, prompt] of prompts.entries()) fetch.mockResolvedValueOnce(completion(routed(i + 1, answer(prompt))))
   vi.stubGlobal('fetch', fetch)
   await generatePrompts()
   expect(fetch).toHaveBeenCalledTimes(1 + tasks.length)
@@ -134,8 +141,8 @@ it.each(['docker compose up', 'Vercel deployment', 'npm run deploy', 'mysql -h l
 })
 
 it('opens Prompts immediately, plans once, then writes in order with scoped context only', async () => {
-  const fetch = vi.fn().mockResolvedValueOnce(completion(JSON.stringify({ steps })))
-  for (const step of steps) fetch.mockResolvedValueOnce(completion(answer(step.goal + '. Commit and stop.')))
+  const fetch = vi.fn().mockResolvedValueOnce(completion(JSON.stringify({ steps: scheduled(steps) })))
+  for (const [j, step] of steps.entries()) fetch.mockResolvedValueOnce(completion(routed(j + 1, answer(step.goal + '. Commit and stop.'))))
   vi.stubGlobal('fetch', fetch)
   const run = generatePrompts()
   expect(state()).toMatchObject({ step: 3, busy: 'Planning build steps…' })
@@ -161,7 +168,8 @@ it('opens Prompts immediately, plans once, then writes in order with scoped cont
       expect(system.content).toContain('AGENTS.md')
       expect(context.stepNumber).toBe(i)
       expect(context).not.toHaveProperty('step')
-      expect(context.plan.steps).toEqual(steps)
+      expect(context.plan.steps).toEqual(scheduled(steps).map((step, index) => index === i - 1
+        ? step : { title: step.title, deliverable: step.work.deliverable }))
       if (i === 1) {
         expect(context.agents).toBe(agentsMarkdown(blueprint))
         expect(context).not.toHaveProperty('blueprint')
@@ -176,11 +184,11 @@ it('reuses planned interfaces across restore, resume, regeneration and checks wi
   const longGoal = 'Create the notes module. ' + 'details '.repeat(90) + 'End of goal.'
   const tasks = [{ ...steps[0], goal: longGoal, provides }, steps[1]]
   const fetch = vi.fn()
-    .mockResolvedValueOnce(completion(JSON.stringify({ steps: tasks })))
-    .mockResolvedValueOnce(completion(answer('Private writer output')))
+    .mockResolvedValueOnce(completion(JSON.stringify({ steps: scheduled(tasks) })))
+    .mockResolvedValueOnce(completion(routed(1, answer('Private writer output'))))
     .mockResolvedValueOnce(new Response(null, { status: 401 }))
-    .mockResolvedValueOnce(completion(answer('Second writer output')))
-    .mockResolvedValueOnce(completion('New setup without checks'))
+    .mockResolvedValueOnce(completion(routed(2, answer('Second writer output'))))
+    .mockResolvedValueOnce(completion(routed(1, 'New setup without checks')))
     .mockResolvedValueOnce(completion(checks))
   vi.stubGlobal('fetch', fetch)
   await generatePrompts()
@@ -200,20 +208,20 @@ it('reuses planned interfaces across restore, resume, regeneration and checks wi
     return JSON.parse(user.content)
   })
   expect(inputs.slice(1, 5).map(input => input.stepNumber)).toEqual([1, 2, 2, 1])
-  expect(inputs[1].plan.steps[0]).toEqual(tasks[0])
-  expect(inputs[2].plan.steps[0].goal).not.toContain('End of goal.')
+  expect(inputs[1].plan.steps[0]).toEqual(scheduled(tasks)[0])
+  expect(inputs[2].plan.steps[0]).not.toHaveProperty('goal')
   expect(inputs[2].plan.steps[0].provides).toBe(provides)
   expect(inputs[3]).toEqual(inputs[2])
   expect(inputs[4]).toEqual(inputs[1])
-  expect(inputs[5].step).toEqual(tasks[0])
+  expect(inputs[5].step).toEqual(scheduled(tasks)[0])
   expect(inputs[5]).not.toHaveProperty('plan')
   expect(state().prompts[1].result?.checks[0].done).toBe(true)
 })
 
 it('drops malformed optional interface hints locally without correcting or losing the plan', async () => {
   const tasks = steps.map((step, i) => ({ ...step, provides: [{}, 'a\nb', 'a'.repeat(181)][i] }))
-  const fetch = vi.fn().mockResolvedValueOnce(completion(JSON.stringify({ steps: tasks })))
-  for (const step of steps) fetch.mockResolvedValueOnce(completion(answer(step.goal)))
+  const fetch = vi.fn().mockResolvedValueOnce(completion(JSON.stringify({ steps: scheduled(tasks) })))
+  for (const [i, step] of steps.entries()) fetch.mockResolvedValueOnce(completion(routed(i + 1, answer(step.goal))))
   vi.stubGlobal('fetch', fetch)
   await generatePrompts()
   expect(fetch).toHaveBeenCalledTimes(4)
@@ -239,10 +247,10 @@ it('carries an applied offline design through finalization, restore, regenerated
   const localChecks = ['Disable networking and save a note. Expect success.',
     'Reopen the workspace. Expect the saved note.', 'Switch to an empty workspace. Expect no notes.']
   const fetch = vi.fn()
-    .mockResolvedValueOnce(completion(JSON.stringify({ steps: planSteps })))
-    .mockResolvedValueOnce(completion(answer('Set up the desktop app.')))
-    .mockResolvedValueOnce(completion(prompt))
-    .mockResolvedValueOnce(completion(answer('Explain packaging and offline limitations.')))
+    .mockResolvedValueOnce(completion(JSON.stringify({ steps: scheduled(planSteps) })))
+    .mockResolvedValueOnce(completion(routed(1, answer('Set up the desktop app.'))))
+    .mockResolvedValueOnce(completion(routed(2, prompt)))
+    .mockResolvedValueOnce(completion(routed(3, answer('Explain packaging and offline limitations.'))))
     .mockResolvedValueOnce(completion(localChecks.join('\n')))
   vi.stubGlobal('fetch', fetch)
   await generatePrompts()
@@ -266,7 +274,7 @@ it('carries an applied offline design through finalization, restore, regenerated
     if (i === 4) {
       expect(context.blueprint.techStack).toEqual(approved.techStack)
       expect(context.blueprint.mvpFeatures).toEqual(approved.mvpFeatures)
-      expect(context.step).toEqual(planSteps[1])
+      expect(context.step).toEqual(scheduled(planSteps)[1])
     }
   }
   const exported = promptsMarkdown(state().prompts, state().selected!)
@@ -316,9 +324,8 @@ it('saves a prompt without a separator, finishes the plan and only requests chec
   expect(system.content).toMatch(/^Return only 3 to 7 manual checks/)
   expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
   expect(system.content).toContain('observable expected result')
-  const { description, angle, techStack, mvpFeatures, dataModel } = blueprint
   expect(JSON.parse(user.content)).toEqual({
-    blueprint: { description, angle, techStack, mvpFeatures, dataModel }, step: steps[1], prompt,
+    idea: 'Catatan', blueprint, step: steps[1], prompt,
   })
   expect(state().prompts[0]).toBe(first)
   expect(state().prompts[2]).toBe(last)

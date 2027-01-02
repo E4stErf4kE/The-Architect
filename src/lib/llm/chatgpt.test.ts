@@ -31,10 +31,10 @@ afterEach(() => {
 it('routes blueprints, discussion, planning and writing through the same selected ChatGPT account', async () => {
   const critique = { reply: 'How many notes?', verdict: 'agree', impact: 'Scope', proposal: null }
   for (const value of [{ blueprints: [blueprint] }, critique, { ...critique, reply: 'Great' },
-    { steps: [{ title: 'Setup', goal: 'Start' }] }]) {
+    { steps: [{ title: 'Setup', goal: 'Start', work: { dependsOn: [], covers: [1], uses: [], deliverable: 'Local notes' } }] }]) {
     mock.mockResolvedValueOnce(Response.json({ text: JSON.stringify(value) }))
   }
-  mock.mockResolvedValueOnce(Response.json({ text: 'Build notes.\n===CHECKS===\nStart\nRead\nClick' }))
+  mock.mockResolvedValueOnce(Response.json({ text: '{"step":1,"uses":[]}\nBuild notes.\n===CHECKS===\nStart\nRead\nClick' }))
   const { blueprints } = await chatJSON(blueprintMessages('Notes', '', [], 1), proposalsFor(1))
   const selected = blueprints[0]
   const first = await review(selected, [], 'Notes')
@@ -79,9 +79,8 @@ it('regenerates checks for one saved CLI step with only the selected architectur
   expect(init?.headers).toMatchObject({ 'X-Architect-Account': chatgpt.id })
   const [system, user] = JSON.parse(String(init?.body)).messages
   expect(system.content.endsWith(LOCAL_SCOPE)).toBe(true)
-  const { description, angle, techStack, mvpFeatures, dataModel } = selected
   expect(JSON.parse(user.content)).toEqual({
-    blueprint: { description, angle, techStack, mvpFeatures, dataModel }, step, prompt: result.prompt,
+    idea: 'Notes', blueprint: selected, step, prompt: result.prompt,
   })
   expect(useProject.getState().prompts[0].result?.checks).toHaveLength(3)
 })

@@ -33,8 +33,8 @@ async page => {
     const replies = [
       JSON.stringify({ blueprints: [blueprint] }),
       JSON.stringify({ reply, verdict: 'agree', impact: link, proposal: null }),
-      JSON.stringify({ steps: [{ title: 'Setup', goal: 'Write the README.' }] }),
-      [prompt, '===CHECKS===', ...checks].join('\n'),
+      JSON.stringify({ steps: [{ title: 'Setup', goal: 'Write the README.', work: { dependsOn: [], covers: [1], uses: [], deliverable: 'Local notes' } }] }),
+      ['{"step":1,"uses":[]}\n' + prompt, '===CHECKS===', ...checks].join('\n'),
     ]
     const button = name => tab.getByRole('button', { name })
     const check = (ok, message) => { if (!ok) throw new Error(theme + ' — ' + message) }
