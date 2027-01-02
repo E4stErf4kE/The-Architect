@@ -7,6 +7,7 @@ export { canExport } from './exportSafety'
 import { checkKinds, coverage, outcomes } from './coverage'
 import { checkId, currentPlan, designRevision, stageIds, type PromptStep } from './format'
 import { deploymentNote, reviewPrompt } from './quality'
+import { reportRules, template } from '../feedback/report'
 
 // Treat diagrams, project fields and prompt bodies as literal text even if they contain Markdown.
 function fenced(text: string) {
@@ -114,6 +115,9 @@ ${dataNotice}
 
 ${fenced(summary.join('\n'))}
 ${traceInstructions(blueprint)}
+## Implementation report
+
+${reportRules}
 
 ## Working rules
 
@@ -152,7 +156,7 @@ function stepDetails(step: PromptStep, prompts: PromptStep[], blueprint: Bluepri
   ]
 }
 
-export function copyText(prompts: PromptStep[], index: number, blueprint: Blueprint) {
+export function copyText(prompts: PromptStep[], index: number, blueprint: Blueprint, projectId = '') {
   const step = prompts[index]
   if (!step?.result || !currentPlan(prompts, blueprint)) return ''
   const { deploy, notes } = reviewPrompt(step, index, prompts.length, blueprint)
@@ -174,17 +178,19 @@ export function copyText(prompts: PromptStep[], index: number, blueprint: Bluepr
         (check.link?.requirements.join(', ') || 'Unmapped') + ' — ' + line(check.text) +
         (check.link ? ' Expected — ' + line(check.link.expected) : '')),
     ] : []),
+    reportRules, template({ projectId, selected: blueprint, prompts }, index),
     '', step.result.prompt,
   ].join('\n')
 }
 
-export function promptsMarkdown(prompts: PromptStep[], blueprint: Blueprint) {
+export function promptsMarkdown(prompts: PromptStep[], blueprint: Blueprint, projectId = '') {
   if (!prompts.length) throw new Error('Finish all prompts before exporting.')
   if (!currentPlan(prompts, blueprint)) throw new Error('These steps belong to a different design.')
   const map = coverage(blueprint, prompts)
   const context = [
     '# Implementation prompts', '', revision(blueprint), '',
     'Read AGENTS.md and ARCHITECTURE.md. Verify prerequisites locally before each step. Checkmarks record manual progress only.', '',
+    '## Implementation report', '', reportRules, '',
     '## Approved architecture', '', dataNotice, '', fenced([brief(blueprint), ...clarificationLines(blueprint)].join('\n')), '', ...diagram(blueprint),
     ...(map ? [
       '## Requirement mappings', '',
@@ -215,6 +221,8 @@ export function promptsMarkdown(prompts: PromptStep[], blueprint: Blueprint) {
       ...(notes.length ? ['> **Review before use** — ' + notes.join(' '), ''] : []),
       fenced(result.prompt), '',
       ...(checks.length ? ['### How to check', '', ...checks, ''] : []),
+      'Append to ta_report.md after this attempt. Replace placeholders and update requirement results.', '',
+      template({ projectId, selected: blueprint, prompts }, index), '',
     ].join('\n')
   })
   return [...context, ...steps].join('\n')

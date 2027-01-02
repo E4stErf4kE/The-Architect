@@ -25,8 +25,8 @@ function Copy({ index }: { index: number }) {
   }, [status])
 
   return <button type="button" className="secondary" aria-live="polite" onClick={async () => {
-    const { prompts, selected } = useProject.getState()
-    const prompt = selected && copyText(prompts, index, selected)
+    const { prompts, selected, projectId } = useProject.getState()
+    const prompt = selected && copyText(prompts, index, selected, projectId)
     if (!prompt || !canExport(prompt)) return
     try {
       await navigator.clipboard.writeText(prompt)
@@ -70,6 +70,7 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
     {result && <>
       <pre>{result.prompt}</pre>
       {deploy && <small className="scope-warning" role="note">{deploymentNote}</small>}
+      <small>Update ta_report.md after every attempt. Copy and PROMPTS.md include this step’s report template.</small>
       {notes.length > 0 && <div className="prompt-review" role="note">
         <span>Review before use</span>
         <ul>{notes.map(note => <li key={note}>{note}</li>)}</ul>
@@ -107,7 +108,7 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
 }
 
 export function Prompts() {
-  const { prompts, selected, generation, busy, error, idea } = useProject()
+  const { prompts, selected, generation, busy, error, idea, projectId } = useProject()
   const ready = prompts.filter(step => step.result).length
   const complete = !!ready && ready === prompts.length
   const checks = prompts.flatMap(step => step.result?.checks ?? [])
@@ -122,7 +123,7 @@ export function Prompts() {
         <p>{selected.name}</p>
       </div>
       <div className="prompt-actions downloads">
-        <button type="button" disabled={!complete || !!generation} onClick={() => download('PROMPTS.md', promptsMarkdown(prompts, selected))}>
+        <button type="button" disabled={!complete || !!generation} onClick={() => download('PROMPTS.md', promptsMarkdown(prompts, selected, projectId))}>
           <DownloadIcon/><span className="sr-only">Download </span>PROMPTS.md
         </button>
         <button type="button" onClick={() => download('AGENTS.md', agentsMarkdown(selected))}>

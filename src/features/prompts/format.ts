@@ -52,6 +52,14 @@ export function designRevision(selected: Blueprint) {
   const { name, description, angle, techStack, mvpFeatures, optionalFeatures, dataModel, architecture, trace } =
     blueprint.parse(selected)
   const text = JSON.stringify({ name, description, angle, techStack, mvpFeatures, optionalFeatures, dataModel, architecture, trace })
+  return checksum(text)
+}
+
+export function planRevision(steps: PlannedStep[]) {
+  return checksum(JSON.stringify(steps.map(step => plannedStep.parse(step))))
+}
+
+function checksum(text: string) {
   let hash = 2166136261
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619)
   return (hash >>> 0).toString(16).padStart(8, '0')
