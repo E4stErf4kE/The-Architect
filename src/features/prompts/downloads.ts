@@ -3,6 +3,7 @@ import { containsKey } from '../../lib/llm/router'
 import { PROJECT_RULES } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
 import type { PromptStep } from './format'
+import { deploymentNote, reviewPrompt } from './quality'
 
 // Treat diagrams, project fields and prompt bodies as literal text even if they contain Markdown.
 function fenced(text: string) {
@@ -60,13 +61,17 @@ export function promptsMarkdown(prompts: PromptStep[], blueprint: Blueprint) {
     architecture(blueprint), '',
     ...(blueprint.flowchart.trim() ? ['### Data flow (Mermaid source)', '', fenced(blueprint.flowchart), ''] : []),
   ]
-  const steps = prompts.map(({ title, goal, provides, result }, index) => {
+  const steps = prompts.map((step, index) => {
+    const { title, goal, provides, result } = step
     if (!result) throw new Error('Finish all prompts before exporting.')
+    const { deploy, notes } = reviewPrompt(step, index, prompts.length, blueprint)
     const checks = result.checks.map(({ text, done }) => '- [' + (done ? 'x' : ' ') + '] ' + literal(text))
     return [
       '## ' + (index + 1) + '. ' + literal(title), '',
       '**Goal** — ' + literal(goal), '',
       ...(provides ? ['**Planned interface** — ' + literal(provides), ''] : []),
+      ...(deploy ? ['> ' + deploymentNote, ''] : []),
+      ...(notes.length ? ['> **Review before use** — ' + notes.join(' '), ''] : []),
       fenced(result.prompt), '',
       ...(checks.length ? ['### How to check', '', ...checks, ''] : []),
     ].join('\n')

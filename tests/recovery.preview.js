@@ -78,6 +78,8 @@ async page => {
     await tab.getByText('Keep offline support.').waitFor()
     await button(/^Finalize/).click()
     await tab.getByText('Generation paused').waitFor()
+    const firstReview = tab.locator('.prompt-review').first()
+    check((await firstReview.innerText()).includes('planned interface'), 'Missing local review')
     await tab.getByRole('checkbox').first().check()
     await button('History').click()
     await tab.getByText(/Some saved projects/).waitFor()
@@ -85,6 +87,7 @@ async page => {
     await button('Close').click()
     await unlock()
     check(await tab.getByRole('checkbox').first().isChecked(), 'Lost check progress')
+    check((await firstReview.innerText()).includes('AGENTS.md'), 'Missing review on restore')
     await button(/^Resume/).click()
     await tab.getByText('All prompts ready').waitFor()
     check(requests.join(',') === ',,,1,2,2' && !answers.length, 'Unexpected request sequence')
@@ -109,10 +112,17 @@ async page => {
       } else {
         check(text.includes('- [x] Save a note.') && text.includes('Write the README.'), 'Missing prompt or tick')
         check(text.includes(blueprint.flowchart) && text.includes(step.provides), 'Missing flow or planned interface')
+        check(text.includes('Review before use') && text.includes('planned interface'), 'Missing review notes')
       }
     }
+    const replacement = 'Create AGENTS.md and implement saveNote in notes.ts. Verify one saved note after restart. Commit and stop.'
+    answers.push(replacement + '\n===CHECKS===\nSave a note. Expect success.\nRestart. Expect one note.\nRead it. Expect the original text.')
+    await button('Regenerate').first().click()
+    await tab.getByText(replacement, { exact: true }).waitFor()
+    check(!await tab.locator('.prompt').first().locator('.prompt-review').count(), 'Stale review after regeneration')
+    check(requests.join(',') === ',,,1,2,2,1' && !answers.length, 'Review caused extra requests')
     check(!errors.length, 'Unexpected browser error')
-    return 'Draft, damaged history, pause, reload, unlock, resume, ticks and both downloads passed.'
+    return 'Draft, damaged history, pause, reload, resume, ticks, both downloads and review updates passed.'
   } finally {
     await context.close()
   }

@@ -1,10 +1,10 @@
-﻿import { useEffect, useState } from 'react'
-import { hasDeploymentCommand } from '../../lib/llm/scope'
+﻿import { useEffect, useMemo, useState } from 'react'
 import { useProject } from '../../store'
 import { ConnectionError } from '../settings/ChatGPT'
 import { agentsMarkdown, canExport, download, promptsMarkdown } from './downloads'
 import type { PromptStep } from './format'
 import { generateChecks, generatePrompts, toggleCheck } from './generate'
+import { deploymentNote, reviewPrompt } from './quality'
 import './prompts.css'
 
 function DownloadIcon() {
@@ -41,6 +41,9 @@ function Copy({ prompt }: { prompt: string }) {
 export function PromptCard({ step, index }: { step: PromptStep, index: number }) {
   const { result, error, title, goal } = step
   const generation = useProject(state => state.generation)
+  const blueprint = useProject(state => state.selected)
+  const count = useProject(state => state.prompts.length)
+  const { deploy, notes } = useMemo(() => reviewPrompt(step, index, count, blueprint), [step, index, count, blueprint])
   const writing = generation?.index === index
   const id = 'prompt-' + (index + 1)
   return <article className="panel prompt" aria-labelledby={id}>
@@ -57,10 +60,12 @@ export function PromptCard({ step, index }: { step: PromptStep, index: number })
     {error && !writing && <ConnectionError message={error} previous={!!result}/>}
     {result && <>
       <pre>{result.prompt}</pre>
-      {(hasDeploymentCommand(result.prompt) || result.checks.some(check => hasDeploymentCommand(check.text))) &&
-      <small className="scope-warning" role="note">
-        Review the possible deployment command in this prompt or its checks before proceeding.
-      </small>}
+      {deploy && <small className="scope-warning" role="note">{deploymentNote}</small>}
+      {notes.length > 0 && <div className="prompt-review" role="note">
+        <span>Review before use</span>
+        <ul>{notes.map(note => <li key={note}>{note}</li>)}</ul>
+      </div>}
+      {step.provides && <small>Planned interface — {step.provides}</small>}
       {result.checks.length ? <fieldset className="checks">
         <legend>How to check <small>{result.checks.filter(check => check.done).length} / {result.checks.length}</small></legend>
         {result.checks.map(({ text, done }, i) => <label key={i}>
