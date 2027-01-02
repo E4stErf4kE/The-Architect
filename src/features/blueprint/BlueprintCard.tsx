@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { designRows } from '../../lib/llm/architecture'
 import type { Blueprint } from '../../lib/llm'
 import { downstream, run, update, useProject } from '../../store'
 import { review } from '../discuss/review'
@@ -93,6 +94,8 @@ export function BlueprintDetails({ blueprint }: { blueprint: Blueprint }) {
           <dl>{blueprint.dataModel.map(({ entity, fields }, i) =>
             <div key={i}><dt>{entity}</dt><dd className="fields">{fields.join(', ')}</dd></div>)}</dl>
         </div>
+        {Object.entries(designRows(blueprint.architecture)).map(([title, items]) =>
+          items.length > 0 && <FeatureList key={title} title={title} items={items}/>)}
         <div>
           <h4>Skills shown</h4>
           <ul className="tags">{blueprint.skillsShown.map((skill, i) => <li key={i}>{skill}</li>)}</ul>

@@ -1,3 +1,4 @@
+import { designRows } from '../../lib/llm/architecture'
 import type { Blueprint } from '../../lib/llm'
 
 function rows(blueprint: Blueprint): Record<string, string[]> {
@@ -11,6 +12,7 @@ function rows(blueprint: Blueprint): Record<string, string[]> {
     'Optional features': blueprint.optionalFeatures,
     'Tech stack': blueprint.techStack.map(({ name, reason }) => name + ' — ' + reason),
     'Data model': blueprint.dataModel.map(({ entity, fields }) => entity + ' (' + fields.join(', ') + ')'),
+    ...designRows(blueprint.architecture),
     'Skills shown': blueprint.skillsShown,
     Flowchart: blueprint.flowchart.split('\n'),
   }

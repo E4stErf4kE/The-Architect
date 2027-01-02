@@ -1,4 +1,5 @@
 import { chatJSON, critique, type Blueprint, type Critique, type Message } from '../../lib/llm'
+import { architectureRules } from '../../lib/llm/architecture'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { run, update, useProject } from '../../store'
 import { FLOWCHART_RULES } from '../blueprint/prompt'
@@ -19,6 +20,8 @@ Reply JSON shape:
 Format reply as GitHub-flavored Markdown. Use a table only to compare several items on the same attributes, with at most 4 columns, one row per line and a blank line before and after. Never draw tables with other characters.
 Use exactly one verdict: "agree", "caution" or "alternative". Keep impact under 200 characters.
 For a change, replace null with a complete object matching the supplied blueprint, including every field.
+Review exact names, boundaries, verification and missing decisions across steps. Preserve existing contracts unless explicitly proposing a change. Move resolved questions into the appropriate blueprint fields.
+${architectureRules}
 ${FLOWCHART_RULES}
 
 ${LOCAL_SCOPE}`

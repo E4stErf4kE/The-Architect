@@ -1,3 +1,4 @@
+import { architecture } from './architecture'
 import { z } from '../zod'
 import { useProject } from '../../store'
 import { complete as routerChat, containsKey, deadline, RouterError, type ChatConnection, type Message } from './router'
@@ -73,6 +74,7 @@ export const blueprint = z.object({
   techStack: z.array(z.object({ name: line, reason: paragraph })).min(1).max(30),
   // Mermaid handles syntax and size limits so a broken diagram can still show its source.
   flowchart: z.string().trim(),
+  architecture: architecture.optional(),
   mvpFeatures: z.array(paragraph).min(1).max(30),
   optionalFeatures: z.array(paragraph).max(30),
   difficulty: z.int().min(1).max(5),

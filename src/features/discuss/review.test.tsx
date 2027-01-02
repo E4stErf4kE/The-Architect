@@ -205,3 +205,21 @@ it('shows changed reasons, data fields, reordered features and diagram source as
     'MVP features', 'Flowchart', '&lt;script&gt;']) expect(html).toContain(text)
   expect(html).not.toMatch(/<script>|Estimate|Optional features|Skills shown/)
 })
+
+it('shows contract removals and resolutions before Apply and restores them on Undo', async () => {
+  const base = { ...pos, architecture: { openQuestions: ['Which storage?'], delegated: ['Pick a cache size'] } }
+  const proposal = { ...pos, architecture: { contracts: [
+    { kind: 'config' as const, name: 'STORE_PATH', rule: 'Use a local directory <script>' },
+  ] } }
+  const entry = { ...alternative, base, proposal }
+  const html = renderToStaticMarkup(<ReviewMessage entry={entry} current/>)
+  expect(html).toContain('Which storage?')
+  expect(html).toContain('Pick a cache size')
+  expect(html).toContain('STORE_PATH')
+  expect(html).toContain('&lt;script&gt;')
+  update({ selected: base, messages: [entry] })
+  await decide(entry, 'applied')
+  expect(useProject.getState().selected?.architecture).toEqual(proposal.architecture)
+  decide(useProject.getState().messages[0] as Review, 'undone')
+  expect(useProject.getState().selected).toBe(base)
+})

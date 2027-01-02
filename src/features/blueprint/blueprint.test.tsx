@@ -240,3 +240,18 @@ it('falls back for unsupported diagrams, embedded directives and more than 12 no
     await expect(check('flowchart TD\n' + nodes)).rejects.toThrow(/Node limit exceeded/)
   }
 })
+
+it('keeps optional project contracts visible and rejects ambiguous names or malformed rules', () => {
+  const entry = { kind: 'interface', name: 'POST /sales', rule: 'Reject a repeated sale id.' }
+  const architecture = { contracts: [entry], openQuestions: ['Refund policy?'], delegated: ['Internal filenames'] }
+  const parse = (contracts: unknown[]) => proposalsFor(1).safeParse({
+    blueprints: [{ ...pos, architecture: { ...architecture, contracts } }],
+  })
+  const result = parse([entry])
+  expect(result.success).toBe(true)
+  const html = renderToStaticMarkup(<BlueprintDetails blueprint={result.data!.blueprints[0]}/>)
+  for (const value of [entry.name, entry.rule, 'Refund policy?', 'Internal filenames']) expect(html).toContain(value)
+  for (const items of [[entry, { ...entry, rule: 'Accept duplicates.' }], [{ ...entry, name: ' ' }],
+    [{ ...entry, kind: 'admin' }], [{ ...entry, rule: null }]]) expect(parse(items).success).toBe(false)
+  expect(renderToStaticMarkup(<BlueprintDetails blueprint={pos}/>)).not.toContain('Technical contracts')
+})
