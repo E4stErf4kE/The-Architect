@@ -27,7 +27,7 @@ export function reviewPrompt(step: PromptStep, index: number, count: number, blu
   const notes: string[] = []
   if (!step.result) return { deploy: false, notes }
   const { prompt, checks } = step.result
-  const texts = [prompt, ...checks.map(check => check.text)]
+  const texts = [prompt, ...checks.flatMap(check => check.link ? [check.text, check.link.expected] : [check.text])]
   let deploy = texts.some(hasDeploymentCommand)
   const stack = ' ' + words(blueprint?.techStack.map(tool => tool.name).join(' ') ?? '') + ' '
   const deferred = blueprint?.optionalFeatures.map(words).filter(Boolean) ?? []

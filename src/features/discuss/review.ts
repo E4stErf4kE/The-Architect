@@ -1,5 +1,5 @@
 import { candidate, chatJSON, critique, type Blueprint, type Critique, type Message } from '../../lib/llm'
-import { linkRules, traceDesign } from '../../lib/llm/requirements'
+import { linkRules, requirementId, traceDesign } from '../../lib/llm/requirements'
 import { z } from '../../lib/zod'
 import { architectureRules } from '../../lib/llm/architecture'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
@@ -28,7 +28,7 @@ Use exactly one verdict: "agree", "caution" or "alternative". Keep impact under 
 For a change, replace null with a complete object matching the supplied blueprint, including every field.
 Review exact names, boundaries, verification and missing decisions across steps. Preserve existing contracts unless explicitly proposing a change. Move resolved questions into the appropriate blueprint fields.
 ${architectureRules}
-${tracked ? linkRules + ' For a proposal omit trace. Supply links with the existing id for revised, reordered or resolved requirements. Omit id for additions. Explain removals and review uncovered brief text.' : ''}
+${tracked ? linkRules + ' For a proposal omit trace. Supply links with the existing id for revised, reordered or resolved requirements. Omit id for additions. List every intentionally dropped ID in proposal.removed and explain why. Never invent Answer/ or Assumption/ origins. Review uncovered brief text.' : ''}
 ${FLOWCHART_RULES}
 
 ${LOCAL_SCOPE}`
@@ -47,9 +47,10 @@ export async function review(base: Blueprint, history: DiscussionMessage[], idea
   }
   // Keep the full approved design with the latest turn even when correction trims older messages.
   messages.push({ role: 'user', content: JSON.stringify({ ...briefContext(idea, session), blueprint: base, feedback }) })
-  const result = await chatJSON(messages, critique.extend({ proposal: candidate.nullable() }).transform((reply, ctx) => {
+  const revision = candidate.extend({ removed: z.array(requirementId).max(112).optional() })
+  const result = await chatJSON(messages, critique.extend({ proposal: revision.nullable() }).transform((reply, ctx) => {
     if (!reply.proposal) return { ...reply, proposal: null }
-    const { links, ...card } = reply.proposal
+    const { links, removed = [], ...card } = reply.proposal
     if (!base.trace) return { ...reply, proposal: card }
     // IDs in rejected or undone proposals must never be reassigned on another branch.
     let highest = 0
@@ -60,7 +61,16 @@ export async function review(base: Blueprint, history: DiscussionMessage[], idea
       }
     }
     const proposal = traceDesign({ ...card, links }, idea, base, highest)
-    if (proposal) return { ...reply, proposal }
+    if (proposal?.trace) {
+      const retired = base.trace.filter(r => !proposal.trace!.some(item => item.id === r.id))
+      const forged = proposal.trace.some(r => /^(constraint:Answer|decision:Assumption)\//.test(r.ref) &&
+        !base.trace!.some(old => old.ref === r.ref && old.id === r.id))
+      if (!forged && retired.length === removed.length && retired.every(r => removed.includes(r.id))) {
+        return { ...reply, proposal }
+      }
+      ctx.addIssue({ code: 'custom', message: 'Preserve original Answer/ and Assumption/ identities. Reuse IDs for edits or explicitly list removals. Missing IDs: ' + retired.map(r => r.id).join(', ') })
+      return z.NEVER
+    }
     ctx.addIssue({ code: 'custom', message: 'Check requirement IDs against the approved design, targets and verbatim quotes.' })
     return z.NEVER
   }), { historyLimit: 10, signal })

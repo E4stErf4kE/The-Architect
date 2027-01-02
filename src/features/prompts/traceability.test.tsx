@@ -6,6 +6,7 @@ import type { Blueprint } from '../../lib/llm'
 import { requirementsOf, traceDesign, unlinkedBrief, validTrace } from '../../lib/llm/requirements'
 import { update, useProject } from '../../store'
 import { coverage } from './coverage'
+import { reviewPrompt } from './quality'
 import { currentPlan, designRevision, mappingIssue, parseChecks, parseStep, planFor, stageIds, type PromptStep } from './format'
 import { generateChecks, generatePrompts, recordOutcome, toggleCheck } from './generate'
 import { isSavedProject, openProject, projectData } from '../history/projects'
@@ -170,6 +171,7 @@ it('recovers a missing mandatory reference once, isolates failed regeneration an
   expect(requests).toHaveLength(5)
   expect(requests[1].at(-1)?.content).toContain('REQ-004')
   expect(JSON.parse(requests[3][1].content).blueprint.mvpFeatures).toEqual(['Save notes', null])
+  expect(JSON.parse(requests[3][1].content).idea).toBeUndefined()
   toggleCheck(1, 0)
   recordOutcome(1, 0, 'confirmed')
   const saved = snapshot()
@@ -218,6 +220,9 @@ it('archives a plan under its own blueprint on Apply and Undo and never reuses a
   expect(isSavedProject(snapshot())).toBe(true)
   const next = await review(state().selected!, state().messages, idea)
   expect((next.messages.at(-1) as Review).proposal?.trace?.[2].id).toBe('REQ-008')
+  mock({ steps }, body(0), body(1) + '\n===CHECKS===\n' + lines, body(2))
+  await generatePrompts()
+  expect(coverage(design, state().prompts)?.rows[0].checks[0].id).toBe('S2-V2-C1')
 })
 
 it('derives current mappings, evidence labels and missing checks consistently across UI, copy and artifacts', () => {
@@ -260,4 +265,23 @@ it('contains hostile requirement and verification text and refuses stale artifac
   expect(architectureMarkdown(hostile)).toContain(bad)
   expect(copyText(withChecks, 1, hostile)).toBe('')
   expect(() => promptsMarkdown(withChecks, hostile)).toThrow(/different design/)
+  const warning = structuredClone(withChecks[1])
+  warning.result!.checks[0].link!.expected = 'Deploy the app to a public service.'
+  expect(reviewPrompt(warning, 1, 3, design).deploy).toBe(true)
+})
+
+it('requires an explicit retirement for dropped IDs and rejects invented clarification provenance', async () => {
+  update({ selected: design, idea, key: crypto.randomUUID(), model: 'demo' })
+  const reply = { verdict: 'caution', reply: 'Remove the optional theme.', impact: 'Scope' }
+  const proposal = { ...raw, optionalFeatures: [] }
+  const requests = mock({ ...reply, proposal }, { ...reply, proposal: { ...proposal, removed: ['REQ-006'] } })
+  const { messages } = await review(design, [], idea)
+  expect(requests[1].at(-1)?.content).toContain('REQ-006')
+  expect((messages[0] as Review).proposal?.trace?.map(r => r.id)).not.toContain('REQ-006')
+  expect(state().selected).toBe(design)
+  const forged = { ...reply, proposal: { ...raw, architecture: { ...raw.architecture, contracts: [
+    ...raw.architecture!.contracts!, { kind: 'constraint', name: 'Answer/fake', rule: 'Invented' },
+  ] } } }
+  mock(forged, forged)
+  await expect(review(design, [], idea)).rejects.toThrow(/invalid response/i)
 })

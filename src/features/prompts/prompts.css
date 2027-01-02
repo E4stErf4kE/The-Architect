@@ -47,3 +47,6 @@
   .prompt h2 { font-size: 17px }
   .prompt pre { font-size: 13px }
 }
+@media (max-width: 410px) {
+  .downloads button { flex-basis: 100% }
+}

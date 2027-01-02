@@ -120,6 +120,7 @@ it.each(['9router', 'ChatGPT'])('propagates a clarified full-stack task manager 
   }
   const { prompts } = state()
   expect(inputs[4].agents).toBe(agentsMarkdown(selected))
+  expect(inputs[4].trace.map((row: { ref: string }) => row.ref)).toEqual(['mvp:1', ...uses])
   for (const text of [inputs[4].agents, architectureMarkdown(selected), promptsMarkdown(prompts, selected), copyText(prompts, 0, selected)]) {
     expect(text).toContain('My team')
     expect(text).toContain('Laptop browsers')

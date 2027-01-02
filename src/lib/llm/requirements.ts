@@ -43,8 +43,8 @@ export function scopeOf(ref: string) {
 }
 
 export function sourceOf(r: Requirement) {
-  if (r.ref.startsWith('constraint:Answer/')) return 'Clarification'
-  if (r.ref.startsWith('decision:Assumption/')) return 'Delegated'
+  if (r.ref.startsWith('constraint:Answer/')) return r.version === 1 ? 'Clarification' : 'Revised clarification'
+  if (r.ref.startsWith('decision:Assumption/')) return r.version === 1 ? 'Delegated' : 'Revised assumption'
   return r.source ? 'Brief' : 'Design'
 }
 
@@ -72,7 +72,7 @@ export function traceDesign(input: Blueprint & { links?: z.infer<typeof links> }
   base?: Blueprint, highWater = 0): Blueprint | undefined {
   const { links: hints = [], ...card } = input
   const fields = targets(card)
-  const old = requirementsOf(base ?? { ...card, trace: undefined })
+  const old = base ? requirementsOf(base) : []
   const used = new Set<string>()
   const assigned = new Map<Target, typeof old[number]>()
   const names = contractNames(card)
@@ -127,5 +127,5 @@ export function unlinkedBrief(card: Blueprint, idea: string) {
     cursor = Math.max(cursor, end)
   }
   gaps.push(idea.slice(cursor))
-  return gaps.map(s => s.trim()).filter(s => /[\p{L}\p{N}]/u.test(s))
+  return gaps.map(s => s.trim().replace(/^[.,。;!?]+\s+/, '')).filter(s => /[\p{L}\p{N}]/u.test(s))
 }

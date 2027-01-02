@@ -22,16 +22,19 @@ const manualChecks = `Give one distinct local action and observable expected res
 
 const planRules = `Use trace to map every mandatory requirement. For mvp:N include N in covers. For security, constraint and Assumption rules include the exact ref in uses. Repeat across stages as needed. Foundations may have neither. Never implement open or optional entries.\n`
 const checkRules = `Use one JSON object per check line: {"kind":"manual","action":"specific action","expected":"observable result","requirements":["REQ-001"]}. Kinds are automated, build, manual, visual or architecture. Use only assigned requirement IDs. Cover each relevant one, allow several per check and [] for general checks. Never claim execution.\n`
-const writerRules = `Add "requirements" to the step header with exactly the supplied requirementIds array, even when empty. Address those IDs in the prompt and respect cross-cutting constraints. Ask for a report by ID of work, evidence, omissions, blockers and deviations.\n`
+const writerRules = `Copy requirementIds exactly into requirements, even when empty. Address those IDs in the prompt and respect cross-cutting constraints. Null MVP slots are outside this stage. Ask for a report by ID of work, evidence, omissions, blockers and deviations.\n`
 
 // The full design goes to the planner. Keep global rules but limit repeated MVP text to this stage.
-function writerDesign(card: Blueprint, step: PlannedStep) {
-  if (!card.trace || !step.work) return card
-  const { trace, ...design } = card
-  const assigned = stageIds(step, card)
+function writerContext(card: Blueprint, step: PlannedStep, brief: ReturnType<typeof briefContext>, setup = false) {
+  const context = setup ? setupContext(card) : { blueprint: card }
+  if (!card.trace || !step.work) return { ...brief, ...context }
+  const { covers } = step.work
+  const requirementIds = stageIds(step, card)
+  const trace = card.trace.filter(r => requirementIds.includes(r.id)).map(({ id, ref, related }) => ({ id, ref, related }))
+  if (setup) return { ...brief, ...context, requirementIds, ...(!context.blueprint && { trace }) }
   return {
-    ...design, trace: trace.filter(r => assigned.includes(r.id)).map(({ id, ref, related }) => ({ id, ref, related })),
-    mvpFeatures: card.mvpFeatures.map((text, i) => step.work!.covers.includes(i + 1) ? text : null),
+    ...(covers.length === card.mvpFeatures.length && brief), requirementIds,
+    blueprint: { ...card, trace, mvpFeatures: card.mvpFeatures.map((text, i) => covers.includes(i + 1) ? text : null) },
   }
 }
 
@@ -48,9 +51,9 @@ function screenChecks(checks: Check[]) {
   }
 }
 
-const writer = `You write prompts for an AI coding agent. Write a self-contained English prompt for the entry in plan.steps identified by stepNumber (starting at 1). Use plain text without Markdown headings, emphasis, backticks, fences, tables, emojis, arrows or decoration. Keep necessary command, path and code symbols. After the prompt, write a line containing only ===CHECKS===, then 3 to 7 manual checks in the same language as the approved project description.
+const writer = (tracked: boolean) => `You write prompts for an AI coding agent. Write a self-contained English prompt for the entry in plan.steps identified by stepNumber (starting at 1). Use plain text without Markdown headings, emphasis, backticks, fences, tables, emojis, arrows or decoration. Keep necessary command, path and code symbols. After the prompt, write a line containing only ===CHECKS===, then 3 to 7 ${tracked ? 'structured' : 'manual'} checks in the same language as the approved project description.
 
-Only if the target has a "work" field, prefix the prompt with a single JSON line {"step":N,"uses":[...]} using stepNumber and its exact work.uses array.
+Only if the target has a "work" field, prefix the prompt with a single JSON line {"step":N,"uses":[...]${tracked ? ',"requirements":[...]' : ''}} using stepNumber and its exact work.uses array.
 The approved blueprint takes precedence over the plan and original idea. Flag conflicts, omissions and open decisions for Discuss. Leave delegated details to the implementer. Keep optional features out of the MVP. Exclude deployment, operations and secrets from tasks and checks.
 State the deliverable, actions, referenced rules and prerequisite deliverables. Use the exact names in provides for shared interfaces. Define each once and reuse it unchanged. Tell the agent to inspect AGENTS.md, ARCHITECTURE.md and existing code, verify prior work, preserve behavior and justify dependencies. Specify files or behaviors, local tests and observable acceptance criteria including relevant failures. Cover only this step, then tell the agent to commit and stop.
 Step 1 includes the approved design in AGENTS.md and any accompanying blueprint fields. Require setup and creation of that file if missing, retaining its decisions and rules. The final step requires a README covering architecture, tradeoffs, reproducible setup, local verification and limitations. A single step has both duties.
@@ -58,7 +61,7 @@ ${manualChecks}
 
 ${LOCAL_SCOPE}`
 
-const checksWriter = `Return only 3 to 7 manual checks for the supplied implementation prompt. Use the language of the blueprint description. The approved blueprint takes precedence over the supplied step and prompt. Do not rewrite the prompt or include a heading.
+const checksWriter = (tracked: boolean) => `Return only 3 to 7 ${tracked ? 'structured' : 'manual'} checks for the supplied implementation prompt. Use the language of the blueprint description. The approved blueprint takes precedence over the supplied step and prompt. Do not rewrite the prompt or include a heading.
 ${manualChecks}
 
 ${LOCAL_SCOPE}`
@@ -111,9 +114,9 @@ export async function generateChecks(index: number) {
     })
     const requirements = selected.trace && stageIds(step, selected)
     const answer = await chat([
-      { role: 'system', content: (requirements ? checkRules : '') + withClarification(checksWriter, clarification) },
+      { role: 'system', content: (requirements ? checkRules : '') + withClarification(checksWriter(!!requirements), clarification) },
       { role: 'user', content: JSON.stringify({
-        ...briefContext(idea, clarification), blueprint: writerDesign(blueprintSchema.parse(selected), step), dependencies, requirementIds: requirements,
+        ...writerContext(blueprintSchema.parse(selected), step, briefContext(idea, clarification)), dependencies,
         step: plannedStep.parse(step), prompt: result.prompt,
       }) },
     ], { signal })
@@ -121,7 +124,7 @@ export async function generateChecks(index: number) {
     if (!stillCurrent(selected, controller)) return
     const checks = parseChecks(answer, requirements)
     screenChecks(checks)
-    if (!checks.length) throw new RouterError('Expected 3 to 7 manual checks. Try Generate checks again.')
+    if (!checks.length) throw new RouterError('Expected 3 to 7 valid checks. Try Generate checks again.')
     if (result.checks.length && checks.every(check => !check.link)) throw new RouterError('No structured checks returned. Previous checks kept.')
     const receipt = result.receipt && { ...result.receipt, edition: result.receipt.edition + 1 }
     changeStep(index, step => replaceResult(step, { ...result, checks, receipt }))
@@ -143,7 +146,7 @@ function writerPlan(steps: PlannedStep[], index: number) {
 }
 
 export async function generatePrompts(only?: number) {
-  const { busy, selected, idea, clarification, prompts } = useProject.getState()
+  const { busy, selected, idea, clarification, prompts, messages } = useProject.getState()
   if (busy || !selected || (only !== undefined && !prompts[only])) return
   const controller = new AbortController()
   const { signal } = controller
@@ -170,6 +173,8 @@ export async function generatePrompts(only?: number) {
       update({ prompts: result.steps.map(step => ({ ...step, revision })) })
     }
 
+    // Undo can revisit the same design. Keep new check IDs distinct from its archived editions.
+    const archived = messages.flatMap(entry => entry.role === 'assistant' ? [entry.beforePlan, entry.afterPlan] : [])
     for (const [index, step] of steps.entries()) {
       if (only === undefined ? prompts[index]?.result : index !== only) continue
       update({ busy: `Writing prompt ${index + 1} of ${steps.length}…`, generation: { controller, index } })
@@ -177,10 +182,9 @@ export async function generatePrompts(only?: number) {
       const requirements = blueprint.trace && stageIds(step, blueprint)
       try {
         answer = await chat([
-          { role: 'system', content: (requirements ? writerRules + checkRules : '') + withClarification(writer, clarification) },
+          { role: 'system', content: (requirements ? writerRules + checkRules : '') + withClarification(writer(!!requirements), clarification) },
           { role: 'user', content: JSON.stringify({
-            ...context, plan: writerPlan(steps, index), stepNumber: index + 1, requirementIds: requirements,
-            ...(index === 0 ? setupContext(blueprint) : { blueprint: writerDesign(blueprint, step) }),
+            ...writerContext(blueprint, step, context, index === 0), plan: writerPlan(steps, index), stepNumber: index + 1,
           }) },
         ], { signal })
         signal.throwIfAborted()
@@ -191,7 +195,8 @@ export async function generatePrompts(only?: number) {
       }
       // A malformed answer affects just this step. Continue writing the rest of the plan.
       try {
-        const edition = (prompts[index]?.result?.receipt?.edition ?? 0) + 1
+        const edition = 1 + archived.reduce((max, plan) => Math.max(max, plan?.[index]?.result?.receipt?.edition ?? 0),
+          prompts[index]?.result?.receipt?.edition ?? 0)
         const result = parseStep(answer, step, index, requirements, edition)
         screenChecks(result.checks)
         changeStep(index, current => replaceResult(current, result))

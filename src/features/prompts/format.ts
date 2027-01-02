@@ -84,9 +84,9 @@ export function planIssue(steps: PlannedStep[], selected: Blueprint, requireComp
     if (!step.work) return 'Include work for every step.'
     const { dependsOn, covers, uses } = step.work
     const prefix = 'Step ' + (i + 1) + ' — '
-    if (!unique(dependsOn) || dependsOn.some(n => n > i)) return prefix + 'reference each earlier dependency once.'
+    if (!unique(dependsOn) || dependsOn.some(n => !Number.isInteger(n) || n < 1 || n > i)) return prefix + 'reference each earlier dependency once.'
     if (!unique(uses) || uses.some(ref => !allowed.has(ref))) return prefix + 'use unique, exact approved references.'
-    if (!unique(covers) || covers.some(n => n > selected.mvpFeatures.length)) return prefix + 'check MVP numbers.'
+    if (!unique(covers) || covers.some(n => !Number.isInteger(n) || n < 1 || n > selected.mvpFeatures.length)) return prefix + 'check MVP numbers.'
     for (const n of covers) coverage.add(n)
   }
   if (!requireComplete) return
@@ -135,7 +135,8 @@ export function mappingIssue(steps: PromptStep[], selected: Blueprint, requireCo
   for (const [index, step] of steps.entries()) {
     const expected = selected.trace ? stageIds(step, selected) : undefined
     let edition = 0
-    for (const result of [...step.earlier ?? [], ...step.result ? [step.result] : []]) {
+    const results = step.result ? [...step.earlier ?? [], step.result] : step.earlier ?? []
+    for (const result of results) {
       const error = resultIssue(result, expected, index + 1)
       if (error) return 'Step ' + (index + 1) + ' — ' + error
       if (result.receipt && result.receipt.edition <= edition) return 'Stale check edition.'
@@ -160,7 +161,7 @@ export function planFor(selected: Blueprint) {
   })
 }
 
-// Only the routing line is machine-readable. Keep the authored body and optional checks separate.
+// Validate routing independently so malformed checks cannot discard a usable prompt body.
 const routing = z.strictObject({ step: z.int().positive(), uses: references, requirements: idList.optional() })
 export function parseStep(answer: string, step: PlannedStep, index: number, required?: string[], edition = 1): PromptResult {
   if (!step.work) return parseAnswer(answer)

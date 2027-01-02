@@ -8,7 +8,7 @@ export const checkKinds = {
 }
 export const outcomes = {
   confirmed: 'I confirmed the expected result',
-  reported: 'I report the work implemented',
+  reported: 'I report this work as implemented',
   blocked: 'I encountered a blocker',
 }
 
