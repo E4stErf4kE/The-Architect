@@ -71,7 +71,7 @@ it('recognizes a route even when the plan ends with punctuation', () => {
   expect(reviewPrompt(item, 1, 3, blueprint).notes).toEqual([])
 })
 
-it.each(['Open Notes.\n  OPEN   notes!\nRestart.', 'Test it.\nSave a note.\nRestart.', '確認する。\n確認する。\n再起動する。'])(
+it.each(['Ensure everything works.\nRead the output.\nSave a note.', 'Open Notes.\n  OPEN   notes!\nRestart.', 'Test it.\nSave a note.\nRestart.', '確認する。\n確認する。\n再起動する。'])(
   'flags repetitive or generic checks and clears the warning when checks are replaced', lines => {
     const item = step(verification, lines)
     expect(reviewPrompt(item, 1, 3, blueprint).notes).toEqual([expect.stringContaining('distinct action')])

@@ -20,7 +20,7 @@ function missesInterface(prompt: string, provides: string) {
 }
 
 const verification = /\b(?:verify|verification|assert|confirm|expect(?:ed)?|acceptance|returns?|shows?|displays?|produces?|pass(?:es)?|fails?|exits?)\b/i
-const genericCheck = /^(?:test|test it|check|verify|run tests?|it works|looks good|(?:check|verify|make sure) (?:that )?(?:it|everything) works)$/
+const genericCheck = /^(?:test|test it|check|verify|run tests?|it works|looks good|(?:check|verify|ensure|make sure) (?:that )?(?:it|everything) works)$/
 
 // Derived on demand, including for restored projects. Never reject, rewrite or retry a usable result.
 export function reviewPrompt(step: PromptStep, index: number, count: number, blueprint?: Blueprint) {
@@ -50,8 +50,13 @@ export function reviewPrompt(step: PromptStep, index: number, count: number, blu
   if (addsFeature) notes.push('Check whether this step brings a deferred feature into the MVP.')
   if (index === 0 && !/\bAGENTS\.md\b/i.test(prompt)) notes.push('Include AGENTS.md in project setup.')
   if (index === count - 1 && !/\bREADME\b/i.test(prompt)) notes.push('Include a README with local setup and verification.')
+  if (step.invalidHint) notes.push('The planner returned an unusable interface hint. Confirm shared names before implementation.')
+  const identifiers = step.work?.uses.filter(ref => /^(?:config|interface|module):/.test(ref)) ?? []
+  if (identifiers.some(ref => !prompt.includes(ref.slice(ref.indexOf(':') + 1)))) {
+    notes.push('Compare the implementation text with the referenced module, interface or configuration names.')
+  }
   if (step.provides && missesInterface(prompt, step.provides)) notes.push('Check that the prompt names the planned interface.')
-  if (!verification.test(prompt) || /\b(?:verify|confirm) (?:that )?(?:it|everything) works\b/i.test(prompt)) {
+  if (!verification.test(prompt) || /\b(?:verify|confirm|ensure) (?:that )?(?:it|everything) works\b/i.test(prompt)) {
     notes.push('Specify a local test and its expected result.')
   }
   // Manual checks can be in any language. Avoid requiring English outcome words.

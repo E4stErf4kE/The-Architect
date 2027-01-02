@@ -22,6 +22,7 @@ export type PlannedStep = z.infer<typeof plannedStep>
 export type Check = { text: string, done: boolean }
 export type PromptStep = PlannedStep & {
   revision?: string
+  invalidHint?: boolean
   result?: { prompt: string, checks: Check[] }
   error?: string
 }
@@ -41,13 +42,15 @@ function unique(values: readonly unknown[]) {
   return new Set(values).size === values.length
 }
 
-export function planIssue(steps: PlannedStep[], selected: Blueprint) {
+function planIssue(steps: PlannedStep[], selected: Blueprint) {
   const allowed = new Set([
     ...selected.techStack.map(tool => 'stack:' + tool.name),
     ...selected.dataModel.flatMap(({ entity, fields }) =>
       ['entity:' + entity, ...fields.map(field => 'field:' + entity + '.' + field)]),
     ...(selected.architecture?.contracts?.map(c => c.kind + ':' + c.name) ?? []),
   ])
+  const handoffs = steps.flatMap(step => step.provides ? [step.provides] : [])
+  if (!unique(handoffs)) return 'Assign each shared interface to just one defining step.'
   const coverage = new Set<number>()
   for (const [i, step] of steps.entries()) {
     if (!step.work) return 'Include work for every step.'
@@ -68,8 +71,11 @@ export function currentPlan(steps: PromptStep[], selected: Blueprint) {
 }
 
 export function planFor(selected: Blueprint) {
+  // An unusable optional hint is recoverable. Keep a review flag without saving malformed data.
+  const step = plannedStep.extend({ work, provides: provides.catch('') }).strict().transform(item =>
+    item.provides === '' ? { ...item, provides: undefined, invalidHint: true } : item)
   return z.strictObject({
-    steps: z.array(plannedStep.extend({ work, provides: provides.catch(undefined) }).strict()).min(1).max(maxSteps),
+    steps: z.array(step).min(1).max(maxSteps),
   }).superRefine(({ steps }, context) => {
     const message = planIssue(steps, selected)
     if (message) context.addIssue({ code: 'custom', message })

@@ -1,8 +1,8 @@
 import type { Blueprint } from '../../lib/llm'
+import { designRows } from '../../lib/llm/architecture'
 import { containsKey } from '../../lib/llm/router'
 import { PROJECT_RULES } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
-import { designRows } from '../../lib/llm/architecture'
 import { currentPlan, designRevision, type PromptStep } from './format'
 import { deploymentNote, reviewPrompt } from './quality'
 
@@ -55,9 +55,11 @@ export function architectureMarkdown(blueprint: Blueprint) {
   ].join('\n')
 }
 
+const summaryLimit = 950
+
 function brief(blueprint: Blueprint) {
   const fields = projectFields(blueprint)
-  if (fields.length <= 950) return fields
+  if (fields.length <= summaryLimit) return fields
   // Keep the file actionable even when a model returns very long requirements.
   const stack = blueprint.techStack.map(tool => line(tool.name)).join(', ')
   return ['Project — ' + line(blueprint.name),
@@ -95,7 +97,7 @@ ${PROJECT_RULES}
 // Send the complete approved fields when the short setup file omits them.
 export function setupContext(blueprint: Blueprint) {
   const agents = agentsMarkdown(blueprint)
-  return projectFields(blueprint).length > 950 ? { agents, blueprint } :
+  return projectFields(blueprint).length > summaryLimit ? { agents, blueprint } :
     { agents, architecture: blueprint.architecture, flowchart: blueprint.flowchart }
 }
 
@@ -125,7 +127,9 @@ export function copyText(prompts: PromptStep[], index: number, blueprint: Bluepr
   return [
     revision(blueprint) + ' · ' + line(blueprint.name) + ' · Step ' + (index + 1) + ' — ' + line(step.title),
     'Read AGENTS.md and ARCHITECTURE.md if available. Inspect prerequisites in the actual project.',
+    dataNotice,
     'Build locally. Do not deploy. Resolve design conflicts with the user before proceeding.',
+    'Purpose — ' + line(blueprint.description),
     'Stack — ' + blueprint.techStack.map(tool => line(tool.name)).join(', '),
     'Goal — ' + line(step.goal), ...stepDetails(step, prompts, blueprint),
     ...(step.provides ? ['Planned interface — ' + line(step.provides)] : []),
@@ -169,8 +173,8 @@ export function promptsMarkdown(prompts: PromptStep[], blueprint: Blueprint) {
 
 // Block common credential forms even in restored text or when a different provider is selected.
 // This is an extra safeguard. No pattern can identify arbitrary secret values in prose.
-const credential = /\b(?:sk-(?:proj-)?[\w-]{16,}|gh[pousr]_[\w-]{20,}|github_pat_[\w-]{20,}|AKIA[A-Z0-9]{16}|eyJ[\w-]+\.[\w-]+\.[\w-]+)\b|-----BEGIN [\w ]*PRIVATE KEY-----|:\/\/[^/\s:@]+:[^/\s@]+@|\bBearer\s+[\w.+/-]{12,}/i
-const assigned = /\b(?:[\w-]*[_-])?(?:api[_ -]?key|(?:access[_ -]?|refresh[_ -]?)?token|(?:client[_ -]?)?secret|pass(?:word|phrase)|passwd)["']?\s*[:=]\s*["']?(?!process\.env\.|os\.getenv|example\b|placeholder\b|redacted\b|your[_-])[a-z0-9][^\s"',;]{3,}/i
+const credential = /\b(?:sk-(?:proj-)?[\w-]{16,}|gh[pousr]_[\w-]{20,}|github_pat_[\w-]{20,}|AKIA[A-Z0-9]{16}|eyJ[\w-]+\.[\w-]+\.[\w-]+)\b|-----BEGIN [\w ]*PRIVATE KEY-----|:\/\/[^/\s:@]+:[^/\s@]+@|\b(?:Bearer(?!\s+authentication\b)|Authorization:\s*Basic)\s+[\w.+/-]{12,}/i
+const assigned = /\b(?:[\w-]{1,64}[_-])?(?:api[_ -]?key|(?:access[_ -]?|refresh[_ -]?)?token|(?:client[_ -]?)?secret|pass(?:word|phrase)|passwd)["']?\s*[:=]\s*["']?(?!string\b|process\.env\.|os\.getenv|example\b|placeholder\b|redacted\b|your[_-])[a-z0-9][^\s"',;]{3,}/i
 
 export function canExport(text: string) {
   const { key } = useProject.getState()

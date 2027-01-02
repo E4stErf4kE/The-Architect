@@ -1,8 +1,10 @@
-import { blueprint as blueprintSchema, chat, chatJSON, RouterError } from '../../lib/llm'
+import { blueprint as blueprintSchema, chat, chatJSON, RouterError, type Blueprint } from '../../lib/llm'
 import { LOCAL_SCOPE } from '../../lib/llm/scope'
 import { update, useProject } from '../../store'
 import { setupContext } from './downloads'
-import { currentPlan, designRevision, maxSteps, parseChecks, parseStep, planFor, plannedStep, type PlannedStep, type PromptStep } from './format'
+import {
+  currentPlan, designRevision, maxSteps, parseChecks, parseStep, planFor, plannedStep, type PlannedStep, type PromptStep,
+} from './format'
 
 const planner = `Plan the ordered build steps for this blueprint. The first step sets up the project and AGENTS.md. The last step writes the README and explains the architecture and its tradeoffs in plain language. Respond with JSON only.
 
@@ -17,7 +19,7 @@ const manualChecks = `Give one distinct local action and observable expected res
 
 const writer = `You write prompts for an AI coding agent. Write a self-contained English prompt for the entry in plan.steps identified by stepNumber (starting at 1). Use plain text without Markdown headings, emphasis, backticks, fences, tables, emojis, arrows or decoration. Keep necessary command, path and code symbols. After the prompt, write a line containing only ===CHECKS===, then 3 to 7 manual checks in the same language as the approved project description.
 
-Only when the target has work, prefix the prompt with a single JSON line {"step":N,"uses":[...]} using stepNumber and its exact work.uses array.
+Only if the target has a "work" field, prefix the prompt with a single JSON line {"step":N,"uses":[...]} using stepNumber and its exact work.uses array.
 The approved blueprint takes precedence over the plan and original idea. Flag conflicts, omissions and open decisions for Discuss. Leave delegated details to the implementer. Keep optional features out of the MVP. Exclude deployment, operations and secrets from tasks and checks.
 State the deliverable, actions, referenced rules and prerequisite deliverables. Use the exact names in provides for shared interfaces. Define each once and reuse it unchanged. Tell the agent to inspect AGENTS.md, ARCHITECTURE.md and existing code, verify prior work, preserve behavior and justify dependencies. Specify files or behaviors, local tests and observable acceptance criteria including relevant failures. Cover only this step, then tell the agent to commit and stop.
 Step 1 includes the approved design in AGENTS.md and any accompanying blueprint fields. Require setup and creation of that file if missing, retaining its decisions and rules. The final step requires a README covering architecture, tradeoffs, reproducible setup, local verification and limitations. A single step has both duties.
@@ -29,6 +31,11 @@ const checksWriter = `Return only 3 to 7 manual checks for the supplied implemen
 ${manualChecks}
 
 ${LOCAL_SCOPE}`
+
+function stillCurrent(selected: Blueprint, controller: AbortController) {
+  const state = useProject.getState()
+  return !controller.signal.aborted && state.selected === selected && state.generation?.controller === controller
+}
 
 function changeStep(index: number, change: (step: PromptStep) => PromptStep) {
   update(({ prompts }) => ({ prompts: prompts.map((step, i) => i === index ? change(step) : step) }))
@@ -70,14 +77,14 @@ export async function generateChecks(index: number) {
       }) },
     ], { signal })
     signal.throwIfAborted()
-    if (useProject.getState().selected !== selected) return
+    if (!stillCurrent(selected, controller)) return
     const checks = parseChecks(answer)
     if (!checks.length) throw new RouterError('Expected 3 to 7 manual checks. Try Generate checks again.')
     changeStep(index, step => ({ ...step, result: { ...result, checks }, error: undefined }))
   } catch (error) {
-    if (!signal.aborted) changeStep(index, step => ({ ...step, error: message(error) }))
+    if (stillCurrent(selected, controller)) changeStep(index, step => ({ ...step, error: message(error) }))
   } finally {
-    update({ busy: '', generation: undefined })
+    if (useProject.getState().generation?.controller === controller) update({ busy: '', generation: undefined })
   }
 }
 
@@ -112,10 +119,10 @@ export async function generatePrompts(only?: number) {
         signal, invalidResponse: 'The model returned an invalid response. Retry planning with complete deliverables, earlier dependencies, approved names and coverage of every MVP feature.',
       })
       signal.throwIfAborted()
-      if (useProject.getState().selected !== selected) return
-      steps = result.steps
+      if (!stillCurrent(selected, controller)) return
+      steps = result.steps.map(step => plannedStep.parse(step))
       const revision = designRevision(blueprint)
-      update({ prompts: steps.map(step => ({ ...step, revision })) })
+      update({ prompts: result.steps.map(step => ({ ...step, revision })) })
     }
 
     for (const [index, step] of steps.entries()) {
@@ -131,9 +138,9 @@ export async function generatePrompts(only?: number) {
           }) },
         ], { signal })
         signal.throwIfAborted()
-        if (useProject.getState().selected !== selected) return
+        if (!stillCurrent(selected, controller)) return
       } catch (error) {
-        if (!signal.aborted) changeStep(index, current => ({ ...current, error: message(error) }))
+        if (stillCurrent(selected, controller)) changeStep(index, current => ({ ...current, error: message(error) }))
         return
       }
       // A malformed answer affects just this step. Continue writing the rest of the plan.
@@ -145,8 +152,8 @@ export async function generatePrompts(only?: number) {
       }
     }
   } catch (error) {
-    if (!signal.aborted) update({ error: message(error) })
+    if (stillCurrent(selected, controller)) update({ error: message(error) })
   } finally {
-    update({ busy: '', generation: undefined })
+    if (useProject.getState().generation?.controller === controller) update({ busy: '', generation: undefined })
   }
 }

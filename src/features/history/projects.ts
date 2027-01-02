@@ -20,7 +20,7 @@ const savedProject = preferences.extend({
   ])),
   // Older projects may contain more steps than the current generation limit.
   prompts: z.array(plannedStep.extend({
-    revision: z.string().optional(),
+    revision: z.string().optional(), invalidHint: z.boolean().optional(),
     result: z.object({ prompt: z.string().trim().min(1), checks: z.array(z.object({
       text: z.string(), done: z.boolean(),
     })) }).optional(),

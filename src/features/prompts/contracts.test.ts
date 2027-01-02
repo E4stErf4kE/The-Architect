@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Blueprint } from '../../lib/llm'
 import { update, useProject } from '../../store'
@@ -5,6 +6,7 @@ import { isSavedProject, openProject, projectData } from '../history/projects'
 import { agentsMarkdown, architectureMarkdown, canExport, copyText, promptsMarkdown, setupContext } from './downloads'
 import { designRevision, parseStep, planFor } from './format'
 import { generateChecks, generatePrompts, toggleCheck } from './generate'
+import { reviewPrompt } from './quality'
 
 const selected: Blueprint = {
   name: 'Tasks', description: 'Track team tasks', angle: 'Tenant isolation',
@@ -171,9 +173,47 @@ it.each([
 
 it('permits safe configuration guidance without exporting credential settings', () => {
   expect(canExport('Use API_KEY=<placeholder> and set SESSION_TOKEN=${SESSION_TOKEN}.')).toBe(true)
+  expect(canExport('Support Basic authentication. The schema has token: string.')).toBe(true)
   const key = 'private*key'
   update({ key })
   const result = { prompt: 'Inspect configuration.', checks: [{ text: key, done: false }] }
   expect(canExport(promptsMarkdown([{ ...steps[0], work: undefined, result }], selected))).toBe(false)
   expect(canExport(architectureMarkdown({ ...selected, description: key }))).toBe(false)
+})
+
+it('checks repository instructions against the supported local routes and development workflow', () => {
+  const instructions = readFileSync('AGENTS.md', 'utf8')
+  for (const term of ['9router', '127.0.0.1:4173', 'http://localhost:20128/v1', 'x-api-key', 'IndexedDB',
+    'ChatGPT', '/api/chatgpt/', 'PKCE', 'credentials.json', 'plaintext', 'npm ci', 'npm test',
+    'npm run dev', 'npm run build', 'npm start', 'LOCAL_SCOPE', 'generated AGENTS.md']) {
+    expect(instructions).toContain(term)
+  }
+  expect(instructions).not.toMatch(/browser-only|No app backend|Call only/i)
+})
+
+it('marks an invalid optional interface and prose missing contract names for nonblocking review', () => {
+  const invalid = { ...steps[0], provides: { name: 'secret' } }
+  const parsed = planFor(selected).parse({ steps: [invalid, steps[1]] }).steps[0]
+  const item = { ...parsed, result: { prompt: 'Verify that saving works.', checks: [] } }
+  const { notes } = reviewPrompt(item, 0, 2, selected)
+  expect(notes.join(' ')).toMatch(/unusable interface hint/)
+  expect(notes.join(' ')).toMatch(/configuration names/)
+  expect(JSON.stringify(parsed)).not.toContain('secret')
+  expect(planFor(selected).safeParse({ steps: [steps[0], { ...steps[1], provides: steps[0].provides }] }).success)
+    .toBe(false)
+})
+
+it('ignores provider failures from a superseded project without touching its replacement', async () => {
+  let fail!: (reason: Error) => void
+  vi.stubGlobal('fetch', () => new Promise((_, reject) => { fail = reject }))
+  update({ selected, prompts: [{ title: 'Old', goal: 'Old task' }], model: 'test', key: crypto.randomUUID() })
+  const pending = generatePrompts()
+  const other = { controller: new AbortController() }
+  const prompts = [{ title: 'New', goal: 'New task' }]
+  update({ selected: { ...selected, name: 'Different' }, prompts, generation: other, busy: 'New request' })
+  fail(new Error('Offline'))
+  await pending
+  expect(state().prompts).toBe(prompts)
+  expect(state().generation).toBe(other)
+  expect(state().busy).toBe('New request')
 })
